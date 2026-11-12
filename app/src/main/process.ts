@@ -42,14 +42,15 @@ function applyVerification(
       confidence[field] = 'high'
       continue
     }
+    if (trusted) {
+      // JSON-LD 是站点自己给的结构化数据：即使生成的引文（如把薪资格式化成
+      // 「15000-25000元/月」）在正文里找不到，也不能置空，否则薪资这类字段会整片丢
+      confidence[field] = 'high'
+      continue
+    }
     if (verdict === 'low') {
       ;(out[field] as unknown) = null
       confidence[field] = 'low'
-      continue
-    }
-    if (trusted) {
-      // JSON-LD 是结构化数据，没有引文也可信
-      confidence[field] = 'high'
       continue
     }
     if (NULL_IF_UNVERIFIED.has(field)) {

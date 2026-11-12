@@ -93,6 +93,26 @@ describe('processCapture · JSON-LD 快路径（不需要模型）', () => {
     expect(again![0].notes).toBe('已联系')
   })
 
+  it('JSON-LD 的薪资是格式化出来的引文，正文对不上也不能丢', async () => {
+    const capture = Capture.parse({
+      id: crypto.randomUUID(),
+      client: { name: 'jobpick-ext', version: '1.0.0' },
+      capturedAt: new Date().toISOString(),
+      url: 'https://www.zhipin.com/job_detail/11',
+      pageTitle: '高级前端工程师',
+      // 正文里写的是 15-25K，JSON-LD 里是 15000/25000，两者的字符串对不上
+      rawText: '高级前端工程师 星野科技 杭州 15-25K·14薪 负责控制台前端开发',
+      jsonLd,
+    })
+    deps.store.appendCapture(capture)
+    const [job] = await processCapture(capture.id, deps) as NonNullable<Awaited<ReturnType<typeof processCapture>>>
+    expect(job.salaryRaw).toBe('15000-25000元/月')
+    expect(job.salaryMin).toBe(15000)
+    expect(job.salaryMax).toBe(25000)
+    expect(job.salaryType).toBe('month')
+    expect(job.annualMin).toBe(180000)
+  })
+
   it('无原文的捕获返回 null（过期路径）', async () => {
     expect(await processCapture('missing-capture', deps)).toBeNull()
   })

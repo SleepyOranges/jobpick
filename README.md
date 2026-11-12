@@ -21,7 +21,7 @@ cd app
 npm install                      # 首次安装（含 Electron 二进制）
 npm run dev                      # 开发态，改渲染层热更新
 npm run build && npm start       # 跑构建产物
-npm test                         # 33 个用例：薪资归一 / evidence 校验 / 契约 / 管线 / CSV
+npm test                         # 39 个用例：薪资归一 / evidence 校验 / 契约 / 管线 / CSV / 主进程启动
 ```
 
 装扩展：`chrome://extensions` → 打开「开发者模式」→「加载已解压的扩展程序」→ 选 `ext/` 目录。
@@ -30,6 +30,24 @@ npm test                         # 33 个用例：薪资归一 / evidence 校验
 
 之后：任意招聘页点工具栏图标 = 抓取到「未归类」；右键图标 = `抓取到 ▸ 某个目录`。
 没配模型也能用——页面里有 JSON-LD `JobPosting` 时走快路径直接结构化；没有就走模型（设置页填 Base URL / Key / 模型名，兼容 OpenAI 格式，可指向本地 Ollama）。
+
+### 从 DSH 沙箱工作区启动时（本仓库现在就是这个情况）
+
+DSH 会给工作区文件打上 Windows「低完整性级别」标记（`icacls` 里能看到
+`Mandatory Label\Low Mandatory Level`）。从这种文件启动的 `electron.exe` 会继承该级别，
+Chromium 初始化直接崩（`0x80000003` / `0xC0000005`），窗口不会出现。
+
+所以仓库根目录的 [启动.cmd](启动.cmd) 会先把运行时同步到 `%LOCALAPPDATA%\jobpick`
+（普通目录）再从那里启动：
+
+```bat
+:: 改了代码之后
+cd app && npm run build
+:: 然后双击 启动.cmd，或在 cmd 里
+.\启动.cmd
+```
+
+想让 `npm run dev` 也能用，得把仓库放到工作区之外的普通目录（例如 `D:\projects\jobpick`）。
 
 ## 目录结构
 
