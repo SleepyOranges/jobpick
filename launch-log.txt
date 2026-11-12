@@ -1,0 +1,8 @@
+==== 2026/11/12 周四 19:50:42.04 cwd=D:\projects\智能拉取招聘信息\app
+
+exit=-2147483645
+
+==== first attempt failed code=-2147483645 retry with --disable-gpu --no-sandbox
+
+[23268:1112/195042.271:ERROR:crashpad_client_win.cc(868)] not connected
+exit=-36861
