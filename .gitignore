@@ -25,3 +25,6 @@ Thumbs.db
 secrets.bin
 jobs.json
 captures.jsonl
+
+# 启动脚本日志
+launch-log.txt
