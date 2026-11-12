@@ -1,0 +1,25 @@
+{
+  "name": "jobpick",
+  "version": "1.0.0",
+  "private": true,
+  "description": "岗位拾取 · 本地招聘信息采集与整理",
+  "main": "./out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "start": "electron-vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json"
+  },
+  "dependencies": {
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "20.19.43",
+    "electron": "30.5.1",
+    "electron-vite": "2.3.0",
+    "typescript": "5.9.3",
+    "vite": "5.4.21",
+    "vitest": "1.6.1"
+  }
+}

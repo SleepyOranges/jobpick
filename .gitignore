@@ -4,8 +4,19 @@ dist/
 out/
 release/
 
+# 本地 npm 缓存（避免写系统目录）
+.npm-cache/
+
+# 扩展本地开发私钥
+ext/dev-key.pem
+
+# 测试临时目录
+app/test/.tmp-*/
+
 # 日志与本地杂项
 *.log
+*.tsbuildinfo
+debug.log
 .DS_Store
 Thumbs.db
 .vscode/
