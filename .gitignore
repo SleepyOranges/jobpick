@@ -1,0 +1,16 @@
+# 依赖与构建产物
+node_modules/
+dist/
+out/
+release/
+
+# 日志与本地杂项
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+
+# 运行数据不落仓库（实际位置在 %APPDATA%/岗位拾取/）
+secrets.bin
+jobs.json
+captures.jsonl

@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>岗位拾取 · 采集器设置</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="assets/icon.svg">
+<link rel="stylesheet" href="assets/app.css">
+<link rel="stylesheet" href="assets/extension.css">
+</head>
+<body class="extension-page">
+
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4l9 16H3zM12 10v4M12 17v.1"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="1.5"/><path d="M15 9V5.5A1.5 1.5 0 0 0 13.5 4h-9A1.5 1.5 0 0 0 3 5.5v9A1.5 1.5 0 0 0 4.5 16H9"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-8.5 8.5M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="1.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5m0 0l6-6m-6 6l6 6"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14m0 0l-6-6m6 6l-6 6"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M4 13h4l1.5 3h5L16 13h4M4 13l2.5-8h11L20 13v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.4-3 7.4-7 9-4-1.6-7-4.6-7-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+    <symbol id="i-puzzle" viewBox="0 0 24 24"><path d="M10 4h4v2.2a2 2 0 1 0 3.8 0H20v4h-2.2a2 2 0 1 0 0 3.8V20h-4v-2.2a2 2 0 1 0-3.8 0H6v-4h2.2a2 2 0 1 0 0-3.8H6V6h4z"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></symbol>
+  </defs>
+</svg>
+
+<div class="stage">
+  <div class="browser">
+    <!-- 浏览器 chrome -->
+    <div class="tabstrip">
+      <div class="tab is-active">
+        <img src="assets/icon.svg" alt="" width="16" height="16">
+        <span>岗位拾取 · 设置</span>
+        <button class="tab-close" aria-label="关闭标签页">✕</button>
+      </div>
+      <button class="tab-new" aria-label="新建标签页">+</button>
+      <div class="tabstrip-fill"></div>
+      <div class="win-ctl" aria-hidden="true"><span>–</span><span>□</span><span>✕</span></div>
+    </div>
+
+    <div class="browser-bar">
+      <div class="nav-btns" aria-hidden="true">
+        <span><svg class="ico"><use href="#i-arrow-left"/></svg></span>
+        <span class="is-muted"><svg class="ico"><use href="#i-arrow-right"/></svg></span>
+        <span><svg class="ico"><use href="#i-refresh"/></svg></span>
+      </div>
+      <div class="urlbar">
+        <svg class="ico url-lock"><use href="#i-lock"/></svg>
+        <span class="url-scheme">chrome-extension://</span><span class="url-rest">ab12cd34ef56gh78/options.html</span>
+      </div>
+      <div class="bar-right" aria-hidden="true">
+        <span class="puzzle"><img src="assets/icon.svg" alt="" width="16" height="16"></span>
+        <span><svg class="ico"><use href="#i-more"/></svg></span>
+      </div>
+    </div>
+
+    <!-- 扩展设置页 -->
+    <div class="page" id="extPage">
+
+      <header class="ext-head">
+        <div class="eh-brand">
+          <img src="assets/icon.svg" alt="" width="40" height="40" class="eh-icon">
+          <div>
+            <div class="eh-title">
+              <h1>岗位拾取 · 采集器</h1>
+              <span class="ver-chip num">1.0.0</span>
+            </div>
+            <p>把当前页面的岗位正文交给本机的桌面端。点一下工具栏图标就抓取，没有弹窗。</p>
+          </div>
+        </div>
+        <div class="eh-status" id="ehStatus">
+          <span class="status-pill is-ok"><span class="dot"></span>已连接</span>
+          <span class="tiny muted">契约版本 1</span>
+        </div>
+      </header>
+
+      <div class="ext-grid">
+        <!-- 连接与配对 -->
+        <section class="ecard ecard-connect">
+          <div class="ecard-head">
+            <h2>连接与配对</h2>
+            <span class="ecard-hint">桌面端默认监听 127.0.0.1:17890</span>
+          </div>
+          <p class="ecard-sub">地址与 Token 必须和桌面端「设置 → 采集与配对」一致。Token 只保存在这台电脑的扩展存储里。</p>
+
+          <div class="field-group">
+            <label for="server">服务地址</label>
+            <input class="input" id="server" value="http://127.0.0.1:17890" spellcheck="false">
+          </div>
+
+          <div class="field-group">
+            <label for="token">配对 Token</label>
+            <div class="token-input">
+              <input class="input mono" id="token" type="password" value="7f3c-9a2e-4b1d-8c6f" spellcheck="false">
+              <button class="btn btn-sm" id="toggleToken">显示</button>
+              <button class="btn btn-sm" id="pasteToken" title="从剪贴板粘贴">
+                <svg class="ico"><use href="#i-copy"/></svg>粘贴
+              </button>
+            </div>
+            <p class="hint">扩展 ID 由 manifest 的 key 固定，重装后也不会变，所以桌面端能稳定校验 Origin。</p>
+          </div>
+
+          <div class="connect-actions">
+            <button class="btn btn-primary" id="testBtn">
+              测试连接
+            </button>
+            <button class="btn" id="saveBtn">保存</button>
+            <span class="test-result" id="testResult">
+              <span class="live-dot"></span>上次检查 14:31 · 连接正常
+            </span>
+          </div>
+
+          <div class="connect-note">
+            <svg class="ico"><use href="#i-shield"/></svg>
+            <span>请求只发往本机地址，并带上 <code>X-Auth-Token</code>。桌面端会同时校验 Origin 白名单，缺一项返回 401。</span>
+          </div>
+
+          <div class="pair-error" id="pairError" hidden>
+            <svg class="ico"><use href="#i-alert"/></svg>
+            <div>
+              <b>配对失败 · 401</b>
+              <p>Token 为空、与桌面端不一致，或桌面端换了端口。填入正确 Token 后再测试。</p>
+            </div>
+          </div>
+
+          <div class="connect-meta">
+            <div><span>本扩展 ID</span><code>ab12cd34ef56</code></div>
+            <div><span>最近一次请求</span><b class="num">14:31 · 202 accepted</b></div>
+          </div>
+        </section>
+
+        <!-- 待发送队列 -->
+        <section class="ecard ecard-outbox">
+          <div class="ecard-head">
+            <h2>待发送队列</h2>
+            <span class="count-pill" id="outboxCount">3 条</span>
+          </div>
+          <p class="ecard-sub">桌面端没开也不会丢：先存在本地，每分钟重试一次，开机和安装时也会补传。</p>
+
+          <ul class="outbox" id="outboxList">
+            <li class="out-item" data-state="offline">
+              <div class="out-top">
+                <span class="o-dot"></span>
+                <b>www.zhipin.com</b>
+                <span class="out-time num">14:31</span>
+              </div>
+              <div class="out-title">资深前端工程师（增长） · 小红书</div>
+              <div class="out-note warn">桌面端未启动，1 分钟后重试</div>
+            </li>
+            <li class="out-item" data-state="stale">
+              <div class="out-top">
+                <span class="o-dot"></span>
+                <b>www.liepin.com</b>
+                <span class="out-time num">14:28</span>
+              </div>
+              <div class="out-title">前端工程师 · 某创业公司</div>
+              <div class="out-note">已积压 26 小时 · 继续保留</div>
+            </li>
+            <li class="out-item" data-state="auth">
+              <div class="out-top">
+                <span class="o-dot"></span>
+                <b>careers.tencent.com</b>
+                <span class="out-time num">14:12</span>
+              </div>
+              <div class="out-title">Web 前端工程师 · 腾讯云</div>
+              <div class="out-note bad">401 鉴权失败 · 已暂停重试</div>
+            </li>
+          </ul>
+
+          <div class="outbox-empty" id="outboxEmpty" hidden>
+            <span class="oe-glyph"><svg class="ico"><use href="#i-check"/></svg></span>
+            <b>队列已清空</b>
+            <p>所有采集都已送到桌面端。这个区域平时是空的。</p>
+          </div>
+
+          <div class="outbox-foot">
+            <button class="btn btn-sm" id="retryBtn">
+              <svg class="ico"><use href="#i-refresh"/></svg>立即重试
+            </button>
+            <button class="btn btn-sm btn-ghost" id="clearBtn">清空</button>
+            <span class="grow"></span>
+            <span class="tiny muted">alarms · 1 min</span>
+          </div>
+        </section>
+
+        <!-- 采集自检 -->
+        <section class="ecard ecard-check">
+          <div class="ecard-head">
+            <h2>采集自检</h2>
+            <span class="ecard-hint">只读当前标签页</span>
+          </div>
+          <ul class="perm-list">
+            <li><span class="perm-ico ok"><svg class="ico"><use href="#i-check"/></svg></span>读取当前标签页<code>activeTab</code></li>
+            <li><span class="perm-ico ok"><svg class="ico"><use href="#i-check"/></svg></span>注入采集脚本<code>scripting</code></li>
+            <li><span class="perm-ico ok"><svg class="ico"><use href="#i-check"/></svg></span>保存本地队列<code>storage</code></li>
+            <li><span class="perm-ico ok"><svg class="ico"><use href="#i-check"/></svg></span>定时重试<code>alarms</code></li>
+          </ul>
+          <div class="perm-denied">
+            <span class="label">没有申请</span>
+            <span class="deny-list"><s>cookies</s><s>tabs</s><s>webRequest</s><s>&lt;all_urls&gt;</s></span>
+          </div>
+          <p class="hint">不读取登录态、密码框或浏览历史。折叠的「展开全文」会先点开，等 300ms 再抽正文。</p>
+          <div class="fact-row">
+            <div><span>正文上限</span><b class="num">200,000</b><em>字符</em></div>
+            <div><span>附件上限</span><b class="num">20</b><em>条链接</em></div>
+            <div><span>单包上限</span><b class="num">2</b><em>MB</em></div>
+          </div>
+        </section>
+
+        <!-- 角标 -->
+        <section class="ecard ecard-badge">
+          <div class="ecard-head">
+            <h2>工具栏角标</h2>
+            <span class="ecard-hint">3 秒后自动清除 ✓</span>
+          </div>
+          <p class="ecard-sub">抓取结果直接显示在扩展图标上，不用打开任何窗口。</p>
+          <div class="badge-grid">
+            <div class="badge-item">
+              <div class="b-tile"><img src="assets/icon.svg" alt="" width="34" height="34"><span class="b-badge amber">…</span></div>
+              <b>采集中</b><span>注入、打包、上传</span>
+            </div>
+            <div class="badge-item">
+              <div class="b-tile"><img src="assets/icon.svg" alt="" width="34" height="34"><span class="b-badge green">✓</span></div>
+              <b>已送达</b><span>桌面端已接收</span>
+            </div>
+            <div class="badge-item">
+              <div class="b-tile"><img src="assets/icon.svg" alt="" width="34" height="34"><span class="b-badge red">3</span></div>
+              <b>待发条数</b><span>桌面端未启动</span>
+            </div>
+            <div class="badge-item">
+              <div class="b-tile"><img src="assets/icon.svg" alt="" width="34" height="34"><span class="b-badge red">!</span></div>
+              <b>需要处理</b><span>取不到正文 / 需配对</span>
+            </div>
+            <div class="badge-item">
+              <div class="b-tile"><img src="assets/icon.svg" alt="" width="34" height="34"></div>
+              <b>空闲</b><span>无队列、无错误</span>
+            </div>
+          </div>
+          <p class="hint">鼠标停在图标上会显示完整状态文字。</p>
+        </section>
+
+        <!-- 图标右键菜单 -->
+        <section class="ecard ecard-menu">
+          <div class="ecard-head">
+            <h2>图标右键菜单</h2>
+            <span class="ecard-hint">左键即抓 · 右键选目录</span>
+          </div>
+          <p class="ecard-sub">左键点图标直接抓，固定落「未归类」；想把岗位直接收进某个目标岗位方向，右键点图标选「抓取到 ▸ 目录」。不记忆上次选择，避免猜错比多一步更烦。</p>
+
+          <div class="menu-lab">
+            <div class="ml-anchor">
+              <img src="assets/icon.svg" alt="" width="34" height="34">
+              <span class="ml-tag">右键</span>
+            </div>
+            <div class="ml-panels">
+              <div class="ml-menu" role="menu" aria-label="扩展图标右键菜单">
+                <div class="ml-row is-hot"><span>抓取到</span><span class="ml-chev">▸</span></div>
+                <div class="ml-sep"></div>
+                <div class="ml-row is-muted">选项</div>
+              </div>
+              <div class="ml-menu" role="menu" aria-label="抓取到目录">
+                <div class="ml-row is-active">前端开发<span class="ml-count">14</span></div>
+                <div class="ml-row">架构方向<span class="ml-count">3</span></div>
+                <div class="ml-sep"></div>
+                <div class="ml-row is-muted">未归类</div>
+              </div>
+            </div>
+          </div>
+
+          <p class="hint">目录名来自桌面端 <code>GET /api/collections</code>，缓存 5 秒；桌面端没开就用上次缓存，从没连过时只剩「未归类」。菜单在 <code>onShown</code> 里按目录重建，不是只在安装时建一次。</p>
+        </section>
+
+        <!-- 页面内提示 -->
+        <section class="ecard ecard-toast">
+          <div class="ecard-head">
+            <h2>页面内提示</h2>
+            <span class="ecard-hint">右上角 · 3 秒自动收起</span>
+          </div>
+          <p class="ecard-sub">因为没有弹窗，抓取结果直接在页面右上角浮一条提示。点「知道了」可立即收起。</p>
+
+          <div class="toast-lab">
+            <div class="toast-controls" role="tablist" aria-label="提示状态">
+              <button class="segmented-btn is-active" data-toast-state="sent" role="tab" aria-selected="true">已送达</button>
+              <button class="segmented-btn" data-toast-state="queued" role="tab" aria-selected="false">已排队</button>
+              <button class="segmented-btn" data-toast-state="failed" role="tab" aria-selected="false">失败</button>
+              <span class="grow"></span>
+              <span class="tiny muted">只在当前标签页显示，不影响页面布局</span>
+            </div>
+
+            <div class="mini-page">
+              <div class="mp-chrome">
+                <span class="mp-dot"></span><span class="mp-dot"></span><span class="mp-dot"></span>
+                <span class="mp-url">zhipin.com/job_detail/8f21c.html</span>
+              </div>
+              <div class="mp-content" aria-hidden="true">
+                <div class="mp-title">高级前端工程师</div>
+                <div class="mp-meta">字节跳动 · 北京 · 25-40K·15薪</div>
+                <div class="mp-lines"><i style="width:92%"></i><i style="width:86%"></i><i style="width:64%"></i></div>
+                <div class="mp-sec">职位描述</div>
+                <div class="mp-lines"><i style="width:88%"></i><i style="width:79%"></i><i style="width:83%"></i><i style="width:41%"></i></div>
+              </div>
+
+              <div class="page-toast" id="pageToast" data-kind="sent" role="status">
+                <span class="pt-ico">
+                  <svg class="ico"><use href="#i-check"/></svg>
+                </span>
+                <div class="pt-body">
+                  <b id="ptTitle">已收进岗位拾取</b>
+                  <p id="ptText">高级前端工程师 · 字节跳动 · 正在结构化</p>
+                </div>
+                <button class="pt-close" id="ptClose" aria-label="收起提示">✕</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 配对步骤 -->
+        <section class="ecard ecard-steps">
+          <div class="ecard-head">
+            <h2>第一次配对</h2>
+            <span class="ecard-hint">大约 1 分钟</span>
+          </div>
+          <ol class="steps-row">
+            <li>
+              <span class="step-num">1</span>
+              <div>
+                <b>在桌面端复制 Token</b>
+                <p>打开「设置 → 采集与配对」，点 Token 右边的复制。</p>
+              </div>
+            </li>
+            <li>
+              <span class="step-num">2</span>
+              <div>
+                <b>粘贴到上面并测试</b>
+                <p>地址保持默认，Token 粘贴后点「测试连接」。</p>
+              </div>
+            </li>
+            <li>
+              <span class="step-num">3</span>
+              <div>
+                <b>去招聘页点图标</b>
+                <p>成功后角标闪 ✓，岗位会出现在桌面端列表。</p>
+              </div>
+            </li>
+          </ol>
+        </section>
+      </div>
+
+      <footer class="ext-foot">
+        <span>岗位拾取 · 采集器 <b class="num">1.0.0</b> · Manifest V3 · 只在点击时采集当前页面</span>
+        <span class="grow"></span>
+        <a href="desktop.html#settings">桌面端设置<svg class="ico"><use href="#i-external"/></svg></a>
+      </footer>
+    </div>
+  </div>
+</div>
+
+<div class="ext-toasts" id="extToasts" aria-live="polite"></div>
+
+<script src="assets/extension.js"></script>
+</body>
+</html>

@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>岗位拾取 · 界面设计总览</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="assets/icon.svg">
+<link rel="stylesheet" href="assets/app.css">
+<link rel="stylesheet" href="assets/overview.css">
+</head>
+<body class="overview">
+
+<header class="ov-nav">
+  <a class="ov-brand" href="index.html">
+    <img src="assets/icon.svg" alt="" width="26" height="26">
+    <span class="ob-name">岗位拾取</span>
+    <span class="ob-sep"></span>
+    <span class="ob-sub">界面设计</span>
+  </a>
+  <nav class="ov-links">
+    <a href="#tokens">设计语言</a>
+    <a href="#components">组件</a>
+    <a href="#screens">页面</a>
+    <a href="#spec">规格对应</a>
+  </nav>
+  <div class="ov-side">
+    <a class="btn btn-sm" href="extension.html">采集器</a>
+    <a class="btn btn-sm btn-primary" href="desktop.html">桌面端</a>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="hero">
+    <div class="hero-copy">
+      <h1>把网页上的岗位，<br>收进自己的册子。</h1>
+      <p class="hero-lede">从浏览器里的一次点击，到桌面端一份可回查原文的岗位库。界面只围绕三件事：抓取不打断浏览，字段能对上原文，投递进度一眼可见。</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary btn-lg" href="desktop.html">打开桌面端原型</a>
+        <a class="btn btn-lg" href="extension.html">打开采集器原型</a>
+      </div>
+      <dl class="hero-facts">
+        <div><dt>桌面端</dt><dd>Electron 30+ · 1440 × 900</dd></div>
+        <div><dt>采集器</dt><dd>Manifest V3 · 无弹窗</dd></div>
+        <div><dt>依据</dt><dd>docs/实现规格.md</dd></div>
+      </dl>
+    </div>
+
+    <figure class="hero-art">
+      <div class="art-grid" aria-hidden="true"></div>
+      <div class="clip">
+        <span class="crop tl"></span><span class="crop tr"></span>
+        <span class="crop bl"></span><span class="crop br"></span>
+        <div class="clip-bar"><span>BOSS直聘</span><span class="num">2025-03-11 14:20</span></div>
+        <div class="clip-title">高级前端工程师</div>
+        <div class="clip-co">字节跳动 · 北京 海淀</div>
+        <div class="clip-salary"><span class="num">25–40K</span><em>× 15 薪</em></div>
+        <p class="clip-text">负责<mark>字节跳动国际化业务 Web 端</mark>的功能开发与体验优化；与产品、设计、服务端协作，推动需求高质量落地。</p>
+        <div class="clip-foot">
+          <span class="stamp" data-status="applied">已投递</span>
+          <span class="clip-note">证据 12 处 · 置信度高</span>
+        </div>
+      </div>
+      <figcaption>一次采集：正文 + JSON-LD → 本机 → 结构化字段</figcaption>
+    </figure>
+  </section>
+
+  <section class="section" id="direction">
+    <div class="sec-head">
+      <h2>设计方向</h2>
+      <p>求职工具最容易做成又一张后台表格。这里的取舍是：把「采集」做成一个动作，把「证据」做成界面的第一等公民，把「跟进」压缩进一张可编辑的列表。</p>
+    </div>
+    <div class="principles">
+      <article>
+        <span class="p-mark" aria-hidden="true"></span>
+        <h3>采集是一次点击</h3>
+        <p>扩展没有弹窗，不占一个标签页。点击图标即抓当前页，结果只落在图标角标与页面右上角的一条提示里；失败时把人引向桌面端的粘贴入口。</p>
+      </article>
+      <article>
+        <span class="p-mark" aria-hidden="true"></span>
+        <h3>证据先于信任</h3>
+        <p>每个字段下面都能看到原文片段，右侧标出高、中、低或人工。原文里找不到的字段直接置空，界面不假装确定；「原文与证据」页把命中的句子高亮出来。</p>
+      </article>
+      <article>
+        <span class="p-mark" aria-hidden="true"></span>
+        <h3>跟进是一张表</h3>
+        <p>状态在行内直接改，多选后底部浮出批量条，不跳到另一个页面。两个目标岗位方向分成两个目录，左栏换一个范围看同一张表；没有看板、没有图表，列表就是主界面。</p>
+      </article>
+      <article>
+        <span class="p-mark" aria-hidden="true"></span>
+        <h3>本地优先</h3>
+        <p>服务地址、配对、数据目录和模型密钥都在设置里说清楚。隐私说明常驻，而不是藏进一个折叠面板；扩展只申请四个最小权限。</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="section" id="tokens">
+    <div class="sec-head">
+      <h2>色彩与字体</h2>
+      <p>冷的纸灰与墨蓝打底，用一支荧光黄标记「正在发生」和「原文命中」。朱红与松绿只承担语义，不做装饰。数字用 Bahnschrift，正文用系统中文黑体，原文用宋体，像一份被剪下来的招聘页。</p>
+    </div>
+
+    <h3 class="sub-head">基础色</h3>
+    <div class="swatches">
+      <div class="swatch">
+        <span class="chip" style="background:#141C28"></span>
+        <b>墨</b><code>#141C28</code><em>标题、正文、批量条</em>
+      </div>
+      <div class="swatch">
+        <span class="chip" style="background:#1A2C46"></span>
+        <b>墨蓝</b><code>#1A2C46</code><em>主按钮、当前页签</em>
+      </div>
+      <div class="swatch">
+        <span class="chip" style="background:#ECEEF2;border-color:#DCE0E7"></span>
+        <b>纸灰</b><code>#ECEEF2</code><em>窗口外底、输入底</em>
+      </div>
+      <div class="swatch">
+        <span class="chip" style="background:#FFFFFF"></span>
+        <b>面白</b><code>#FFFFFF</code><em>内容、卡片、表格</em>
+      </div>
+      <div class="swatch">
+        <span class="chip" style="background:#FFD84D"></span>
+        <b>荧光黄</b><code>#FFD84D</code><em>evidence、当前导航、处理中</em>
+      </div>
+    </div>
+
+    <h3 class="sub-head">语义色</h3>
+    <div class="semantics">
+      <span class="stamp" data-status="new">新采集</span>
+      <span class="stamp" data-status="applied">已投递</span>
+      <span class="stamp" data-status="interview">面试中</span>
+      <span class="stamp" data-status="offer">已录用</span>
+      <span class="stamp" data-status="rejected">未通过</span>
+      <span class="stamp" data-status="archived">已归档</span>
+      <span class="sem-note">蓝 #2A5784 · 琥珀 #8C5C0C · 绿 #1B6248 · 朱 #B93A24</span>
+    </div>
+
+    <div class="type-specimen">
+      <div class="spec-block">
+        <span class="spec-label">界面字体 · 系统中文黑体</span>
+        <div class="spec-display">岗位拾取</div>
+        <div class="spec-line">把网页上的岗位，收进自己的册子。正文 13px，行高 1.6。</div>
+        <div class="spec-scale">
+          <span><b>25</b>详情标题</span><span><b>17</b>页面标题</span><span><b>13</b>正文</span><span><b>11.5</b>标签</span><span><b>10.5</b>辅助</span>
+        </div>
+      </div>
+      <div class="spec-block">
+        <span class="spec-label">数字与原文</span>
+        <div class="spec-num">25–40K <em>15 薪 · 年包 37.5–60 万</em></div>
+        <p class="spec-source">本科及以上学历，计算机相关专业，3 年以上前端开发经验；精通 <mark>React 与 TypeScript</mark>，熟悉现代前端工程化工具链。</p>
+        <div class="spec-scale"><span><b>Bahnschrift</b>金额、日期、ID</span><span><b>宋体</b>采集原文</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="components">
+    <div class="sec-head">
+      <h2>组件</h2>
+      <p>桌面端与采集器共用一套 CSS 变量和控件。下面这些是构成所有页面的基本件，尺寸与状态都按 1440 宽的窗口标定。</p>
+    </div>
+
+    <div class="spec-grid">
+      <article class="spec">
+        <span class="spec-label">状态印章 · 行内可直接改</span>
+        <div class="spec-row">
+          <span class="stamp" data-status="new">新采集</span>
+          <span class="stamp" data-status="applied">已投递</span>
+          <span class="stamp" data-status="interview">面试中</span>
+          <span class="stamp" data-status="offer">已录用</span>
+        </div>
+        <div class="spec-row">
+          <div class="status-cell" data-status="applied">
+            <span class="dot"></span>
+            <select aria-label="演示状态">
+              <option>已投递</option>
+              <option>面试中</option>
+            </select>
+          </div>
+          <span class="tiny muted">列表里改状态不跳页</span>
+        </div>
+      </article>
+
+      <article class="spec">
+        <span class="spec-label">置信度 · 与 evidence 成对出现</span>
+        <div class="spec-row">
+          <span class="conf" data-conf="high">高</span>
+          <span class="conf" data-conf="medium">中</span>
+          <span class="conf" data-conf="low">低</span>
+          <span class="conf" data-conf="manual">人工</span>
+        </div>
+        <p class="spec-note"><b>高</b> 原文逐字命中；<b>中</b> 来自页面元数据；<b>低</b> 已置空；<b>人工</b> 用户改过。</p>
+      </article>
+
+      <article class="spec">
+        <span class="spec-label">薪资尺 · 同一条 0–60K 基线</span>
+        <div class="ruler-demo">
+          <div class="rd-row">
+            <span class="num">25–40K</span>
+            <div class="ruler"><span class="track"></span><span class="fill" style="left:41.7%;width:25%"></span></div>
+          </div>
+          <div class="rd-row">
+            <span class="num">15–25K</span>
+            <div class="ruler"><span class="track"></span><span class="fill" style="left:25%;width:16.7%"></span></div>
+          </div>
+          <div class="rd-row">
+            <span class="num">40–60K</span>
+            <div class="ruler"><span class="track"></span><span class="fill" style="left:66.7%;width:33.3%"></span></div>
+          </div>
+        </div>
+        <p class="spec-note">同一刻度下扫一列，就能看出薪资分布。</p>
+      </article>
+
+      <article class="spec">
+        <span class="spec-label">按钮</span>
+        <div class="spec-row">
+          <button class="btn btn-primary">保存</button>
+          <button class="btn">重新抽取</button>
+          <button class="btn btn-danger">删除</button>
+          <button class="btn btn-ghost">取消</button>
+        </div>
+        <p class="spec-note">主操作只有一个；删除永远是描边或图标，不抢注意力。</p>
+      </article>
+
+      <article class="spec">
+        <span class="spec-label">证据行 · 字段输入下方</span>
+        <div class="ev-demo">
+          <div class="ev-input">精通 React 与 TypeScript</div>
+          <p class="evidence"><span class="ev-quote">原文「精通 React 与 TypeScript，熟悉现代前端工程化工具链」</span></p>
+          <p class="evidence is-missing">原文中未找到，已置空 · 仅保留置信度供排查</p>
+        </div>
+      </article>
+
+      <article class="spec">
+        <span class="spec-label">Toast · 成功与失败</span>
+        <div class="toast-stack">
+          <div class="toast" data-kind="ok">
+            <span class="ico"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg></span>
+            <span>已保存，2 个字段标记为人工</span>
+          </div>
+          <div class="toast" data-kind="error">
+            <span class="ico"><svg viewBox="0 0 24 24"><path d="M12 4l9 16H3zM12 10v4M12 17v.1"/></svg></span>
+            <span>端口 17890 被占用，请换一个端口</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="spec spec-wide">
+        <span class="spec-label">列表行 · 公司 / 岗位 / 薪资 / 状态</span>
+        <div class="mini-row">
+          <span class="check" aria-hidden="true"></span>
+          <div class="mr-co"><b>字节跳动</b><span>BOSS直聘</span></div>
+          <div class="mr-job"><b>高级前端工程师</b><span>3–5 年 · 本科</span></div>
+          <div class="mr-salary">
+            <div><b class="num">25–40K</b><em>15 薪</em></div>
+            <div class="ruler"><span class="track"></span><span class="fill" style="left:41.7%;width:25%"></span></div>
+          </div>
+          <div class="mr-city">北京<span>海淀区</span></div>
+          <div class="status-cell" data-status="applied"><span class="dot"></span><select aria-label="演示"><option>已投递</option></select></div>
+          <span class="mr-date num">03-11 14:20</span>
+        </div>
+        <p class="spec-note">行高 54px，选中行用极浅的黄底呼应高亮笔，不改变文字颜色。</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="section" id="screens">
+    <div class="sec-head">
+      <h2>页面</h2>
+      <p>两个原型都可直接点击。桌面端覆盖列表、详情、待处理、设置与五类弹层；采集器覆盖设置页、队列、角标、右键菜单与页面内提示。</p>
+    </div>
+
+    <div class="screen-cards">
+      <article class="screen-card">
+        <a class="sc-thumb" href="desktop.html#list" aria-label="打开桌面端原型">
+          <img src="screenshots/desktop-list.png" width="1440" height="900" alt="桌面端岗位库：左侧状态计数，中间岗位表，右侧薪资刻度" loading="lazy">
+        </a>
+        <header>
+          <div>
+            <span class="sc-kind">桌面端 · Electron</span>
+            <h3>岗位拾取</h3>
+          </div>
+          <a class="btn btn-sm btn-primary" href="desktop.html">打开</a>
+        </header>
+        <ul>
+          <li>
+            <a href="desktop.html#list"><b>岗位列表</b><span>筛选、行内改状态、多选批量条、空状态</span><em>列表</em></a>
+          </li>
+          <li>
+            <a href="desktop.html#detail"><b>岗位详情</b><span>FIELDS 驱动的表单、证据行、置信度、薪资解析</span><em>详情</em></a>
+          </li>
+          <li>
+            <a href="desktop.html#detail"><b>原文与证据</b><span>原文里高亮命中的句子，标注抽取方式与截断</span><em>详情 · 页签</em></a>
+          </li>
+          <li>
+            <a href="desktop.html#pending"><b>待处理</b><span>串行队列、JSON-LD 标记、失败原因与重试</span><em>队列</em></a>
+          </li>
+          <li>
+            <a href="desktop.html#settings"><b>设置</b><span>模型与密钥、配对、存储备份、隐私说明</span><em>设置</em></a>
+          </li>
+          <li>
+            <a href="desktop.html#list"><b>目录分组</b><span>全部目录 / 前端开发 / 架构方向 / 未归类，右键重命名与删除</span><em>列表</em></a>
+          </li>
+          <li>
+            <a href="desktop.html#list"><b>粘贴文本 / 配对向导 / 导出</b><span>从顶部栏和服务状态进入的三类弹层，另有目录新建与删除确认</span><em>弹层</em></a>
+          </li>
+        </ul>
+      </article>
+
+      <article class="screen-card">
+        <a class="sc-thumb" href="extension.html" aria-label="打开采集器原型">
+          <img src="screenshots/extension-options.png" width="1440" height="900" alt="采集器选项页：连接与配对、待发送队列、采集自检与角标预览" loading="lazy">
+        </a>
+        <header>
+          <div>
+            <span class="sc-kind">采集器 · Manifest V3</span>
+            <h3>岗位拾取 · 采集器</h3>
+          </div>
+          <a class="btn btn-sm btn-primary" href="extension.html">打开</a>
+        </header>
+        <ul>
+          <li>
+            <a href="extension.html"><b>连接与配对</b><span>地址、Token、测试连接，401 的说明与指引</span><em>选项页</em></a>
+          </li>
+          <li>
+            <a href="extension.html"><b>待发送队列</b><span>离线积压、401 暂停、立即重试与清空</span><em>选项页</em></a>
+          </li>
+          <li>
+            <a href="extension.html"><b>采集自检</b><span>四项最小权限与没有申请的权限清单</span><em>选项页</em></a>
+          </li>
+          <li>
+            <a href="extension.html"><b>工具栏角标</b><span>采集中、送达、待发条数、需要处理、空闲</span><em>角标</em></a>
+          </li>
+          <li>
+            <a href="extension.html"><b>页面内提示</b><span>没有弹窗时的三种结果反馈</span><em>页内</em></a>
+          </li>
+          <li>
+            <a href="extension.html"><b>第一次配对</b><span>从桌面端复制 Token 到成功抓取的三步</span><em>引导</em></a>
+          </li>
+        </ul>
+      </article>
+    </div>
+  </section>
+
+  <section class="section" id="spec">
+    <div class="sec-head">
+      <h2>规格对应</h2>
+      <p>界面按《实现规格》的验收点逐条落位。最后一列是设计时做的判断，方便开发照着实现。</p>
+    </div>
+    <div class="table-scroll">
+      <table class="spec-table">
+        <thead>
+          <tr><th>规格</th><th>位置</th><th>界面处理</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><b>§8.1</b> 列表</td><td><a href="desktop.html#list">桌面端 · 列表</a></td><td>顶部栏保留粘贴、导出、设置；左栏先目录后状态，两个轴叠加筛选；筛选条放城市、来源与排序；状态用无边框下拉直接改；多选后底部浮出批量条，含「归入目录」。</td></tr>
+          <tr><td><b>§8.2</b> 详情</td><td><a href="desktop.html#detail">桌面端 · 详情</a></td><td>字段由 <code>FIELDS</code> 分组生成（岗位名提到公司前，其余按数据模型顺序）；每字段下方灰字给出 evidence 与置信度；操作条固定在顶部，删除收成图标并加确认。</td></tr>
+          <tr><td><b>§8.3</b> 设置</td><td><a href="desktop.html#settings">桌面端 · 设置</a></td><td>模型、采集与配对、存储与导出、隐私四组；密钥输入默认隐藏并说明 safeStorage；端口占用给明确错误而不是降级。</td></tr>
+          <tr><td><b>§3.3</b> 错误码</td><td><a href="extension.html">采集器 · 队列</a></td><td>400/413 出队并记错误；401 保留并暂停重试，状态置「需要重新配对」；429/5xx 与离线一样保留、每分钟退避。队列里直接显示原因。</td></tr>
+          <tr><td><b>§5.5</b> 角标</td><td><a href="extension.html">采集器 · 角标</a></td><td>五个状态全部画出来，数字与 <code>!</code> 用朱红，✓ 用绿，`…` 用琥珀；鼠标悬停由 title 补全说明。</td></tr>
+          <tr><td><b>§5.6</b> 选项页</td><td><a href="extension.html">采集器 · 选项页</a></td><td>地址、Token、测试连接、outbox 列表之外，补了采集自检、角标预览与页内提示演示，方便第一次安装时自证连通。</td></tr>
+          <tr><td><b>§4.2</b> 字段</td><td><a href="desktop.html#detail">详情 · 字段</a></td><td>技能用可增删的标签，长文本用文本域；空字段不显示假值，标「原文未找到」；人工修改后置信度转「人工」。</td></tr>
+          <tr><td><b>§4.3</b> 目录</td><td><a href="desktop.html#list">左栏 · 目录 / 详情 · 跟进</a></td><td>单层目录，全部目录 / 各目录 / 未归类三态；新建、重命名、右键删除；删除只把记录退回未归类，不级联删。一个岗位只属于一个目录。</td></tr>
+          <tr><td><b>§5.7</b> 右键菜单</td><td><a href="extension.html">采集器 · 图标右键</a></td><td>「抓取到 ▸ 目录」一级子菜单，左键行为不变；目录来自 <code>/api/collections</code>，未连接时用缓存，只剩「未归类」。</td></tr>
+          <tr><td><b>§6.7</b> 薪资</td><td><a href="desktop.html#detail">列表 + 详情</a></td><td>列表用同一刻度尺表达月薪区间；详情拆出原文、月薪、薪月数、年包，并注明数值不采信模型。</td></tr>
+          <tr><td><b>§6.8</b> 去重</td><td><a href="desktop.html#list">列表 · 行副标题</a></td><td>岗位副标题预留「疑似重复」提示位；合并动作留在详情，不打断列表浏览。</td></tr>
+          <tr><td><b>§9</b> 安全</td><td><a href="desktop.html#settings">设置 · 隐私</a> / 采集器</td><td>隐私说明常驻；密钥不写入 jobs.json；扩展展示「没有申请」的权限；页内提示与 evidence 一律使用 textContent 渲染。</td></tr>
+          <tr><td><b>§10</b> 陷阱</td><td>全局</td><td>队列串行与失败保留、JSON-LD 快路径标记、截断提示、端口占用报错、CSV BOM，均在界面中有可见位置。</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="deviations">
+      <h3>与规格不同的五处</h3>
+      <ul>
+        <li><b>没有扩展弹窗。</b> 规格要求点击图标即抓取，所以反馈放在角标与页内提示；设置页承担配对与自检。</li>
+        <li><b>状态筛选在左栏。</b> 列表顶部的空间留给搜索与主动作；左栏同时承担计数，契合「按状态推进」的使用节奏。</li>
+        <li><b>「原文与证据」独立成页签。</b> 规格只要求字段下方灰字；给整段原文加高亮，才能核对上下文与截断。</li>
+        <li><b>薪资多了相对刻度。</b> 不改变任何字段，只在列表里加一条 0–60K 的区间尺，让横向比较成立。</li>
+        <li><b>字段顺序微调。</b> 岗位名放在公司之前，其余保持数据模型顺序；看岗位时先看做什么，再看属于哪家。</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="section" id="states">
+    <div class="sec-head">
+      <h2>状态与操作</h2>
+      <p>原型里已经能点的路径，以及开发时需要接的 IPC 与 HTTP 事件。</p>
+    </div>
+    <div class="state-grid">
+      <div class="state-block">
+        <h3>可点击的路径</h3>
+        <dl>
+          <div><dt>行内改状态</dt><dd>下拉即保存，左栏计数同步；批量条可一次改多条。</dd></div>
+          <div><dt>目录分组</dt><dd>左栏目录组与状态组叠加筛选；右键目录可重命名、删除，删除后记录回到未归类。</dd></div>
+          <div><dt>归入目录</dt><dd>详情右栏下拉、批量条「归入」，两处都即时改左栏计数。</dd></div>
+          <div><dt>详情保存</dt><dd>只把改动过的字段写入，并把置信度置为 manual。</dd></div>
+          <div><dt>重新抽取</dt><dd>用 <code>captures.jsonl</code> 里按 captureId 取到的正文重跑，不重新访问网页；原文过期时按钮置灰。</dd></div>
+          <div><dt>粘贴入口</dt><dd>字符数实时反馈；加入队列后待处理计数与队列同时更新。</dd></div>
+          <div><dt>队列重试</dt><dd>失败行重试后走「排队 → 抽取中 → 已入库」，状态可观察。</dd></div>
+          <div><dt>配对与连接</dt><dd>清空 Token 会切到「未配对」；测试连接与 401 说明按真实路径呈现。</dd></div>
+          <div><dt>键盘</dt><dd><kbd>/</kbd> 聚焦搜索，<kbd>Esc</kbd> 关闭弹层或返回。</dd></div>
+        </dl>
+      </div>
+      <div class="state-block">
+        <h3>需要接的事件</h3>
+        <dl>
+          <div><dt><code>capture:processing</code></dt><dd>队列行进度与「抽取中」文案。</dd></div>
+          <div><dt><code>capture:done</code></dt><dd>插入列表、左栏计数、待处理减一。</dd></div>
+          <div><dt><code>capture:failed</code></dt><dd>失败行保留原文入口与重试按钮。</dd></div>
+          <div><dt><code>capture:skipped</code></dt><dd>标记为已跳过，不出现在待办计数里。</dd></div>
+          <div><dt>导出</dt><dd>范围（全部 / 筛选 / 已选）与三列附加信息。</dd></div>
+          <div><dt>版本提示</dt><dd>扩展契约版本更高时，列表顶部提示但继续接收。</dd></div>
+          <div><dt>截断提示</dt><dd>详情与队列都标注「已截断」，不静默丢内容。</dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="notes">
+    <div class="sec-head">
+      <h2>实现备注</h2>
+    </div>
+    <div class="notes-grid">
+      <div>
+        <h3>文件</h3>
+        <p>所有原型是纯 HTML/CSS/JS，没有构建步骤，也没有第三方依赖。样式变量在 <code>assets/app.css</code>，桌面端与采集器共用。</p>
+        <ul class="file-list">
+          <li><code>design/desktop.html</code><span>桌面端五个视图与弹层</span></li>
+          <li><code>design/extension.html</code><span>采集器选项页</span></li>
+          <li><code>design/assets/app.css</code><span>色板、字体、基础控件</span></li>
+          <li><code>design/screenshots/</code><span>七个关键界面的静态截图</span></li>
+          <li><code>docs/界面设计.md</code><span>设计说明与规格映射</span></li>
+        </ul>
+      </div>
+      <div>
+        <h3>尺寸与适配</h3>
+        <p>桌面窗口按 1440 × 900 设计，最小 1100 × 720；小于 1180 时详情变单列，小于 760 时隐藏侧栏并收起次要按钮。表格在 1000 条以内直接渲染，超过再换虚拟滚动。</p>
+        <p>采集器选项页按 1200 宽的浏览器标签设计，窄于 1060 时双栏变单栏，页内提示改为静态堆叠。</p>
+      </div>
+      <div>
+        <h3>字体回退</h3>
+        <p>中文走 <code>Microsoft YaHei UI / PingFang SC</code>，数字走 <code>Bahnschrift</code>，原文走 <code>宋体 / Songti SC</code>。三者都是系统字体，离线可用；不加载 Web Font。</p>
+      </div>
+      <div>
+        <h3>可达性</h3>
+        <p>焦点环可见，对比度按正文与辅助文字分别核对；所有状态不只靠颜色，印章与置信度都有文字；<code>prefers-reduced-motion</code> 下关闭过渡与旋转。</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="ov-foot">
+  <div class="wrap">
+    <span>岗位拾取 · 界面设计 v1.0</span>
+    <span class="grow"></span>
+    <a href="desktop.html">桌面端原型</a>
+    <a href="extension.html">采集器原型</a>
+    <a href="../docs/界面设计.md">设计说明</a>
+    <a href="../docs/实现规格.md">实现规格</a>
+  </div>
+</footer>
+
+</body>
+</html>
