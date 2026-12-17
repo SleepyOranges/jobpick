@@ -3,7 +3,7 @@
  * 没有状态管理库，一个对象加一组选择器（§14.1）。
  */
 
-import type { AppState, JobpickApi, QueueStatus, StoreStats } from '../../lib/ipc'
+import type { AppState, JobpickApi, QueueStatus, ResumeView, StoreStats } from '../../lib/ipc'
 import type { Collection, JobRecord, Settings, Status } from '../../lib/schema'
 
 declare global {
@@ -14,8 +14,9 @@ declare global {
 }
 
 export type View = 'list' | 'detail' | 'pending' | 'settings'
-export type TabKey = 'fields' | 'source'
-export type SortMode = 'captured' | 'salary' | 'company'
+/** 详情页签：字段 / 匹配与建议 / 原文与证据。 */
+export type TabKey = 'fields' | 'match' | 'source'
+export type SortMode = 'captured' | 'salary' | 'company' | 'match'
 
 export interface ExportDefaults {
   includeRawText: boolean
@@ -33,6 +34,10 @@ export interface UiState {
   source: string
   sort: SortMode
   selected: Set<string>
+  /** 正在算匹配度的记录：行内 spinner 与重复点击拦截都看它。 */
+  matching: Set<string>
+  /** 批量算匹配的进度；null 表示没在跑。 */
+  matchRun: { total: number; done: number } | null
   activeId: string | null
   tab: TabKey
   exportDefaults: ExportDefaults
@@ -47,6 +52,8 @@ export const ui: UiState = {
   source: '',
   sort: 'captured',
   selected: new Set<string>(),
+  matching: new Set<string>(),
+  matchRun: null,
   activeId: null,
   tab: 'fields',
   exportDefaults: { includeRawText: false, includeEvidence: false, includeConfidence: false },
@@ -82,6 +89,10 @@ export function collections(): readonly Collection[] {
 
 export function settings(): Settings | null {
   return snapshot?.settings ?? null
+}
+
+export function resume(): ResumeView | null {
+  return snapshot?.resume ?? null
 }
 
 export function retainDays(): number {
@@ -185,6 +196,10 @@ export function visibleRecords(): JobRecord[] {
       break
     case 'company':
       rows.sort((a, b) => (a.company ?? '').localeCompare(b.company ?? '', 'zh-CN'))
+      break
+    case 'match':
+      // 没算过的排在最后：-1 比任何分数都小
+      rows.sort((a, b) => (b.match?.score ?? -1) - (a.match?.score ?? -1))
       break
     default:
       rows.sort((a, b) => b.capturedAt.localeCompare(a.capturedAt))

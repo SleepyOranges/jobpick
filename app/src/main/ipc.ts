@@ -1,11 +1,24 @@
 import { randomUUID } from 'node:crypto'
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { BrowserWindow, dialog, ipcMain, shell } from 'electron'
-import { CHANNELS, type AppState, type CaptureView, type ExportOptions, type ExportResult } from '../../lib/ipc'
+import {
+  CHANNELS,
+  type AppState,
+  type CaptureView,
+  type ExportOptions,
+  type ExportResult,
+  type MatchOutcome,
+  type ResumeImportPayload,
+  type ResumeImportResult,
+} from '../../lib/ipc'
+import type { MatchResult } from '../../lib/match'
 import { Capture, EDITABLE_FIELDS, type JobRecord, type Status } from '../../lib/schema'
 import { buildCsv } from './export'
 import { testModelConnection } from './llm'
+import { callMatch, resumeHash } from './match'
 import type { CaptureQueue } from './queue'
+import { parseResumeFile, RESUME_EXTENSIONS } from './resume-file'
+import type { ResumeStore } from './resume'
 import type { SettingsStore } from './settings'
 import type { Store } from './store'
 
@@ -13,6 +26,7 @@ export interface IpcDeps {
   store: Store
   settings: SettingsStore
   queue: CaptureQueue
+  resume: ResumeStore
   dataDir: string
   serverInfo: { running: boolean; port: number }
   log: (message: string) => void
@@ -38,6 +52,7 @@ export function registerIpc(deps: IpcDeps): { broadcast: () => void; toast: (mes
     settings: settings.get(),
     stats: store.stats(),
     queue: queue.getStatus(),
+    resume: deps.resume.get(),
     dataDir,
     apiKeySet: settings.hasApiKey(),
     serverRunning: serverInfo.running,
@@ -196,6 +211,97 @@ export function registerIpc(deps: IpcDeps): { broadcast: () => void; toast: (mes
     } catch (error) {
       deps.log(`导出失败：${String(error)}`)
       return { ok: false, error: String(error) }
+    }
+  })
+
+  /* ── 简历与匹配度 ───────────────────────────────────────────── */
+
+  ipcMain.handle(CHANNELS.saveResume, (_event, text: string) => deps.resume.set(String(text ?? '')))
+
+  /**
+   * 导入简历文档。两条路：不带参数 → 主进程弹选择框；带 { name, data } → 渲染层拖进来的字节。
+   * 解析在解析完之后才算数：扫描件、加密 PDF、坏文件都在这里变成一句能看懂的错误。
+   */
+  ipcMain.handle(
+    CHANNELS.importResume,
+    async (_event, payload?: ResumeImportPayload): Promise<ResumeImportResult> => {
+      let name: string
+      let data: Buffer
+
+      if (payload && typeof payload.name === 'string' && payload.name && payload.data) {
+        name = payload.name
+        data = Buffer.from(payload.data)
+      } else {
+        const picked = await dialog.showOpenDialog({
+          title: '导入简历',
+          buttonLabel: '导入',
+          properties: ['openFile'],
+          filters: [{ name: '简历文档', extensions: [...RESUME_EXTENSIONS] }],
+        })
+        const file = picked.filePaths?.[0]
+        if (picked.canceled || !file) return { ok: false, canceled: true }
+        name = file
+        try {
+          data = readFileSync(file)
+        } catch (error) {
+          return { ok: false, error: `读不了这个文件：${String(error)}` }
+        }
+      }
+
+      try {
+        const parsed = await parseResumeFile(name, data)
+        const resume = deps.resume.set(parsed.text, {
+          name: parsed.name,
+          kind: parsed.kind,
+          bytes: data.byteLength,
+          importedAt: new Date().toISOString(),
+        })
+        deps.log(`导入简历 ${parsed.name}（${parsed.kind}，${data.byteLength} 字节，${parsed.text.length} 字）`)
+        return { ok: true, resume }
+      } catch (error) {
+        deps.log(`导入简历失败 ${name}：${String(error)}`)
+        return { ok: false, error: String(error) }
+      }
+    },
+  )
+
+  /** 正在算的记录：连点两下按钮不该发两次请求（模型按次计费）。 */
+  const matching = new Set<string>()
+
+  ipcMain.handle(CHANNELS.matchRecord, async (_event, id: string): Promise<MatchOutcome> => {
+    const record = store.getRecord(String(id ?? ''))
+    if (!record) return { ok: false, error: '记录不存在' }
+
+    const resumeText = deps.resume.get().text
+    if (!resumeText.trim()) return { ok: false, error: '还没有填写简历：设置 → 我的简历' }
+    const config = settings.get()
+    if (!config.baseURL.trim() || !config.modelName.trim()) {
+      return { ok: false, error: '还没有配置模型服务（设置页）' }
+    }
+    if (matching.has(record.id)) return { ok: false, error: '这条正在计算，等它跑完' }
+
+    matching.add(record.id)
+    try {
+      const analysis = await callMatch(
+        { baseURL: config.baseURL, apiKey: settings.getApiKey(), modelName: config.modelName },
+        record,
+        resumeText,
+      )
+      const match: MatchResult = {
+        ...analysis,
+        at: new Date().toISOString(),
+        model: config.modelName,
+        resumeHash: resumeHash(resumeText),
+      }
+      // 只写结论：总分、维度、建议都很小，落 jobs.json 不会把文件撑大
+      store.updateRecord(record.id, { match })
+      deps.log(`匹配度 ${record.id} = ${match.score}（${config.modelName}）`)
+      return { ok: true, match }
+    } catch (error) {
+      deps.log(`匹配度计算失败 ${record.id}：${String(error)}`)
+      return { ok: false, error: `计算失败：${String(error)}` }
+    } finally {
+      matching.delete(record.id)
     }
   })
 

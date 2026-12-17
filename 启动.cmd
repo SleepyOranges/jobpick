@@ -25,7 +25,14 @@ if not exist "%SRC%\out\main\index.js" (
 if not exist "%STAGE%\electron\electron.exe" (
   echo [info] staging runtime to %STAGE% ... first run takes a few seconds
   robocopy "%SRC%\node_modules\electron\dist" "%STAGE%\electron" /E /NFL /NDL /NJH /NJS /NP >nul
-  robocopy "%SRC%\node_modules\zod" "%STAGE%\node_modules\zod" /E /NFL /NDL /NJH /NJS /NP >nul
+)
+
+rem Main-process runtime deps: zod plus the resume parsers (pdfjs-dist / word-extractor
+rem and their transitive deps). Synced every launch so a version bump takes effect.
+rem @napi-rs/canvas is an optional pdfjs dependency used only for rendering pages;
+rem text extraction does not need it, so it is not staged (37 MB).
+for %%p in (zod pdfjs-dist word-extractor yauzl fd-slicer pend buffer-crc32 saxes xmlchars) do (
+  if exist "%SRC%\node_modules\%%p" robocopy "%SRC%\node_modules\%%p" "%STAGE%\node_modules\%%p" /MIR /NFL /NDL /NJH /NJS /NP >nul
 )
 robocopy "%SRC%\out" "%STAGE%\out" /MIR /NFL /NDL /NJH /NJS /NP >nul
 

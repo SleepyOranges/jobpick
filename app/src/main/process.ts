@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { Confidence, JobRecord, ModelJob, Settings } from '../../lib/schema'
+import type { Capture, Confidence, JobRecord, ModelJob, Settings } from '../../lib/schema'
 import { findJobPosting, jobPostingToModel } from '../../lib/extract'
 import { annualRange, parseSalary } from '../../lib/salary'
 import { verify } from '../../lib/verify'
@@ -18,6 +18,25 @@ const NULL_IF_UNVERIFIED = new Set([
   'company', 'title', 'jobType', 'city', 'district', 'workplace', 'salaryRaw',
   'experience', 'education', 'publishDate', 'deadline', 'headcount',
 ])
+
+/**
+ * 模型输入不只是正文：小米、字节这类 SPA 把公司名一字不落地放在正文之外，
+ * 只在 <title>（「测试开发实习生 - 小米实习生招聘」）和 description（「到小米科技…」）里。
+ * 正文里一个字都没有，模型看不见就当没有，company 还会被 verify 判 low 置空。
+ * 所以把这几行元信息挂到正文前面，模型与 evidence 回溯都按同一份文本走。
+ */
+export function pageContext(capture: Pick<Capture, 'pageTitle' | 'meta'>): string {
+  const title = (capture.pageTitle ?? '').trim()
+  const desc = (capture.meta?.description ?? '').trim().slice(0, 300)
+  const site = (capture.meta?.siteName ?? '').trim()
+  return [
+    title ? `页面标题：${title}` : '',
+    site ? `站点名称：${site}` : '',
+    desc ? `页面简介：${desc}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n')
+}
 
 function applyVerification(
   job: ModelJob,
@@ -125,6 +144,9 @@ export async function processCapture(captureId: string, deps: ProcessDeps): Prom
   }
   const settings = deps.getSettings()
   const rawText = capture.rawText ?? ''
+  const context = pageContext(capture)
+  // 回溯 evidence 用全文（元信息 + 完整正文）；元信息不进截断预算，不能被挤掉
+  const evidenceText = [context, rawText].filter(Boolean).join('\n')
   const jobPosting = settings.enableJsonLd ? findJobPosting(capture.jsonLd) : null
 
   let jobs: ModelJob[]
@@ -139,7 +161,7 @@ export async function processCapture(captureId: string, deps: ProcessDeps): Prom
     truncated = truncated || trimmed.truncated
     const output = await callModel(
       { baseURL: settings.baseURL, apiKey: deps.getApiKey(), modelName: settings.modelName },
-      trimmed.text,
+      [context, trimmed.text].filter(Boolean).join('\n'),
     )
     jobs = output.jobs
   }
@@ -158,7 +180,7 @@ export async function processCapture(captureId: string, deps: ProcessDeps): Prom
 
   const saved: JobRecord[] = []
   jobs.forEach((job, index) => {
-    const checked = applyVerification(job, rawText, usedJsonLd)
+    const checked = applyVerification(job, evidenceText, usedJsonLd)
     saved.push(deps.store.upsert(buildRecord(checked.job, checked.confidence, checked.evidence, captured, index)))
   })
   return saved

@@ -1,7 +1,8 @@
 # 采集器自检记录
 
-环境：Windows，Node v24.19.0（只用于语法检查与 stub 冒烟测试），无浏览器可用。
-下面只写**实际跑过**的结果；没跑过的在最后单独列出，不冒充验证。
+环境：Windows，Node v24.19.0（语法检查、`chrome` 桩测试），另外能起临时 profile 的
+Edge 157.0.4341.46 做真浏览器验证（见 §8）。
+下面只写**实际跑过**的结果；没跑过的在第 7 节单独列出，不冒充验证。
 
 ## 1. 文件清单（`ext/`，字节数 / 编码）
 
@@ -135,6 +136,8 @@ options.html 引用的静态资源 options.css / options.js 均存在
 
 ## 7. 没有验证的部分（无浏览器环境，只审阅了代码路径）
 
+> §8 之后：第 1、2、5 条已在真实 Edge 上跑过，见 §8；第 3、4、6 条仍未实测。
+
 1. **`chrome.scripting.executeScript` 真实注入**
    包含两件事：注入 `vendor/readability.js` 后，`function Readability(doc, options)` 是否会
    在 ISOLATED world 的全局上可见；以及 `async` 的 `collectFromPage` 返回 promise 时
@@ -161,3 +164,94 @@ options.html 引用的静态资源 options.css / options.js 均存在
 6. **选项页视觉**
    `options.html`/`options.css` 复用设计稿的色板、字号与组件外观，但**没有在浏览器里
    打开看过**，1060px 断点的双栏→单栏也没有实测。
+
+## 8. 真实 Edge 实测（2026-11-12，修「点图标没反应」时补的）
+
+方法：`--user-data-dir=<临时目录> --load-extension=ext --headless=new --remote-debugging-port=<随机>`
+起一个**独立**的 Edge（不动用户正在用的那个），用 CDP `Target.setAutoAttach
+(waitForDebuggerOnStart)` 抓 service worker 启动瞬间的异常，再读
+`chrome://serviceworker-internals`、扩展的 `Secure Preferences` 与 `Local Extension Settings`
+对照浏览器自己的记账。脚本固化成了 `test/edge-smoke.mjs`，可复跑。
+
+### 8.1 发现的真实故障（已修）
+
+```
+TypeError: Cannot read properties of undefined (reading 'addListener')
+    at installMenu (menu.js:173:31)
+    at sw.js:272:1
+```
+
+- Edge 157 **没有** `chrome.contextMenus.onShown`（Chromium 独有）。旧代码在 `sw.js` 顶层
+  调 `installMenu()`，里面对 `onShown` 直接 `addListener` → 整份 SW 求值失败。
+- `chrome.action.onClicked` 的注册排在 `installMenu()` **后面**，于是从未注册：点工具栏图标
+  毫无反应，角标都不动，`chrome.storage.local` 一次都没被写、右键菜单也没建。
+- 浏览器侧证据（出问题的那个 profile）：`serviceworkerevents: []`、没有
+  `Local Extension Settings/<id>`（目录只有 0 字节的 `000003.log`）、`Extension State` 里
+  没有 `<id>.context_menus`。修复后同样的 profile 结构里
+  `serviceworkerevents: ["action.onClicked","alarms.onAlarm","contextMenus.onClicked","runtime.onInstalled","runtime.onStartup"]`，
+  存储里出现 `menuBuilt` / `menuKey` / `fetchedAt`。
+
+### 8.2 修复后实测通过的部分
+
+| 项 | 结果 |
+|---|---|
+| `sw.js` 顶层求值 | 不抛错（`test/boot.test.mjs` 9/9、`test/edge-smoke.mjs` 全 PASS） |
+| `chrome.action.onClicked` | `hasListeners() === true` |
+| `bootstrapMenus` | 建菜单无报错，`menuBuilt` 落盘；Edge 下每次 SW 启动按最新目录对齐 |
+| `chrome.scripting.executeScript` 真实注入 | 注入 `vendor/readability.js` 后 `typeof Readability === "function"`；`collectFromPage()` 的 promise 按 resolve 值回填 `injection.result` |
+| 京东校招详情页（`campus.jd.com/#/details?id=4856`） | 取到 898 字正文（岗位名 + 工作内容），该页无 `JobPosting` JSON-LD、无 og/meta，`attachments` 0 |
+| 角标 | `getBadgeText() === "✓"`、`getTitle() === "岗位拾取 · 采集器 — 已送达 1 条，正在结构化"` |
+| 与桌面端联调 | 用桌面端设置里的 Token，`capture()` 49 ms 内 `202` 送达，桌面端 `captures.jsonl` 落盘 2630 B，outbox 清空、`errors` 为空 |
+
+> 采集动作不是靠手点图标触发的（headless 没有工具栏）：测试副本里把 `capture` 挂到
+> `globalThis` 后由 CDP 调用，走的是 `onClicked` 回调里同一个函数。
+
+### 8.3 仍未实测
+
+- 真实手点工具栏图标（headless 做不到；`onClicked` 是否注册由 `hasListeners()` 保证）。
+- 右键菜单在 Edge 的实际外观与 `contexts: ['action']` 的渲染（只确认 `create` 没报错）。
+- 角标 `✓` 是否在 3 秒后真的被清除（`setTimeout` 与 SW 回收的竞态）。
+- 选项页的视觉与 1060px 断点。
+
+## 9. 标题栏整块丢失的修复（2026-11-26，网易社招那条）
+
+现象：`hr.163.com/job-detail.html?id=79845` 抓下来只有正文，岗位名、城市、发布时间、
+招聘人数、学历全空。`jobs.json` 里那条的 `title/city/publishDate/education/headcount`
+都是 `null`，`notes` 还写着「页面未给出具体岗位名称…」——其实页面上全都有。
+
+在真实页面上量出来的原因：
+
+```
+document.title   职位详情 | 网易社会招聘      ← 标题里没有岗位名
+h1 ~ h3          0 个                        ← 标题块 1 直接跳过
+「职位描述」小节之前、class/id 带 title/name 的候选：
+  span.title        招贤纳士                          16px，与正文不同容器
+  p.posi-name       大数据-测试实习生                  32px  ← 岗位名在这里
+  p.posi-sc-name    实习 | 杭州市 | 2026-11-10 更新    16px
+  p.l-title         所属产品 / 职位类别 / 招聘人数 / 学历 / 工作年限   14px ×5
+```
+
+旧规则取「离小节最近」的一个，正好命中信息栏最后那格 `p.l-title 工作年限`，
+于是补回来的标题块是 `工作年限` + `0-3年` + `微信扫码分享该职位`，
+岗位名、城市、日期、人数、学历全被挤掉。
+
+修法（`collect.js` 的标题块 2）：候选先按「与小节共享的容器有多贴近正文」排（`anchor`
+往上走到共同祖先的层数），同一层再比字号，都打平才按原来的「DOM 里更靠后」取。
+
+- 网易：候选都是 3 层（站点的 `招贤纳士` 是 7 层），比字号 → 32px 的 `p.posi-name` 胜出。
+- 只按字号排会回归：海康 campus 的 `校园招聘` 是 36px 但在更外层（5 层），
+  岗位名 `div.content-right-title` 只有 14px 但在 3 层——层数优先才挑得对。
+
+### 9.1 实测（真实页面 + `collect.js` 原函数 + `vendor/readability.js`）
+
+| 页面 | 结果 |
+|---|---|
+| `hr.163.com/job-detail.html?id=79845` | rawText 669 字，头部依次是岗位名、`实习 · 杭州市 · 2026-11-10 更新`、所属产品 网易智企、职位类别 技术、招聘人数 2、学历 本科、工作年限 0-3年，正文完整；采集耗时 14 ms |
+| `campushr.hikvision.com/JobDetails.html?id=8e3e…` | 标题块与修复前同一条（`【2027超新星实习生招聘】测试工程师` + 工作性质/薪资/人数/职位类型/工作地点），rawText 645 字 |
+| `tuniu.zhiye.com/intern/detail?jobAdId=830f…` | 标题块不变（岗位名 + 实习生招聘 + 实习 + 江苏省·南京市 + 2026-06-04 发布） |
+| `job.xiaohongshu.com/campus/intern/position/21987` | 走标题块 1（页面有 h1），本节改动不参与 |
+
+> 验证环境：本机沙箱里起不了带 `--remote-debugging-port` 的浏览器（Edge 5 秒后仍没有
+> `DevToolsActivePort`、Chrome 进程直接退出），所以 `test/edge-smoke.mjs` 在这里跑不了；
+> 上表是用 Playwright 拉起的真实 Chromium 打开这四个页面、注入 `collect.js` 原函数跑出来的。
+> 采集器本身在浏览器里仍是走 `chrome.scripting.executeScript`，这段没有改动。

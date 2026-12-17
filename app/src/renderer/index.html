@@ -144,6 +144,7 @@
             <select class="select select-sm" id="sourceFilter" aria-label="按来源筛选"><option value="">全部来源</option></select>
             <select class="select select-sm" id="sortFilter" aria-label="排序">
               <option value="captured">按采集时间</option>
+              <option value="match">按匹配度</option>
               <option value="salary">按薪资上限</option>
               <option value="company">按公司</option>
             </select>
@@ -189,6 +190,9 @@
                 <option value="">目录…</option>
               </select>
             </label>
+            <button class="batch-action" id="batchMatch" title="用当前简历和模型服务算所选岗位的匹配度">
+              <svg class="ico"><use href="#i-spark"/></svg>算匹配度
+            </button>
             <button class="batch-action" id="batchExport">
               <svg class="ico"><use href="#i-download"/></svg>导出所选
             </button>
@@ -285,6 +289,32 @@
                       <button class="btn btn-sm" id="testModelBtn">测试连接</button>
                     </div>
                     <p class="set-hint" id="modelTestHint">尚未测试。测试只发两行示例文本，不包含你的岗位数据。</p>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="set-section">
+              <div class="set-head">
+                <h2>我的简历</h2>
+                <p>用来算岗位匹配度。简历只存在本机 <code>resume.json</code>；只有在你点「算匹配度」时，简历与岗位字段才会一起发给你配置的模型服务。</p>
+              </div>
+              <div class="set-rows">
+                <div class="set-row set-row-wide">
+                  <div class="set-label"><label for="resumeText">简历</label><span>PDF / Word / TXT</span></div>
+                  <div class="set-control">
+                    <div class="resume-drop" id="resumeDrop">
+                      <textarea class="textarea resume-area" id="resumeText" spellcheck="false" placeholder="导入 PDF / Word / TXT，或直接把简历整段粘贴进来。解析出来的是纯文本，可以继续手改。"></textarea>
+                      <p class="resume-drop-hint" id="resumeDropHint">把 PDF / Word / TXT 文件拖到这里，或点下方「导入文件…」；扫描件（图片版 PDF）读不出文字，需要换一份可选中文字的版本。</p>
+                    </div>
+                    <div class="resume-bar">
+                      <span class="tiny muted" id="resumeCount">0 字符</span>
+                      <span class="tiny muted" id="resumeSource">尚未填写</span>
+                      <span class="grow"></span>
+                      <button class="btn btn-sm" id="resumeImport" title="从 PDF / Word / TXT 导入，解析成纯文本">导入文件…</button>
+                      <button class="btn btn-sm btn-primary" id="resumeSave" disabled>保存简历</button>
+                    </div>
+                    <p class="set-hint" id="resumeHint">简历越具体越好：写清技术栈、项目产出、量化结果。期望薪资与所在城市也一并写上，否则这两个维度只能给中立分。</p>
                   </div>
                 </div>
               </div>

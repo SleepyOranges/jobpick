@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { MatchResult } from './match'
 
 /** 状态词表全局一套，目录不派生独立状态集（§4.3）。 */
 export const STATUSES = ['new', 'applied', 'interview', 'rejected', 'offer', 'archived'] as const
@@ -46,6 +47,40 @@ export type Capture = z.infer<typeof Capture>
 
 /* ── 外部输入：模型输出（§4.2） ──────────────────────────────────── */
 
+/**
+ * 模型给的 JSON 不一定守类型：headcount 会写「若干」「2 人」，skills 会给一个字符串，
+ * notes / evidence 会给 null。这些都不该让整条记录作废 —— 能读准的读准，读不准的当空。
+ */
+const looseCount = z.preprocess((value) => {
+  if (value === null || value === undefined || value === '') return null
+  if (typeof value === 'number') return Number.isFinite(value) ? Math.trunc(value) : null
+  const match = String(value).match(/\d+/)
+  return match ? Number.parseInt(match[0], 10) : null
+}, z.number().int().nullable())
+
+const looseList = z.preprocess((value) => {
+  const items = typeof value === 'string' ? value.split(/[,，、;；/]/) : Array.isArray(value) ? value : []
+  return items
+    .filter((item) => typeof item === 'string' || typeof item === 'number')
+    .map((item) => String(item).trim())
+    .filter(Boolean)
+}, z.array(z.string()))
+
+const looseText = z.preprocess((value) => {
+  if (value === null || value === undefined) return ''
+  return typeof value === 'string' ? value : String(value)
+}, z.string())
+
+const looseRecord = z.preprocess((value) => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
+  const out: Record<string, string> = {}
+  for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+    if (item === null || item === undefined) continue
+    out[key] = typeof item === 'string' ? item : String(item)
+  }
+  return out
+}, z.record(z.string(), z.string()))
+
 export const ModelJob = z.object({
   company: z.string().nullable(),
   title: z.string().nullable(),
@@ -56,21 +91,27 @@ export const ModelJob = z.object({
   salaryRaw: z.string().nullable(),
   experience: z.string().nullable(),
   education: z.string().nullable(),
-  headcount: z.coerce.number().int().nullable(),
+  headcount: looseCount,
   publishDate: z.string().nullable(),
   deadline: z.string().nullable(),
-  skills: z.array(z.string()).default([]),
+  skills: looseList,
   description: z.string().nullable(),
   requirements: z.string().nullable(),
   contact: z.string().nullable(),
   applyUrl: z.string().nullable(),
-  notes: z.string().default(''),
-  evidence: z.record(z.string(), z.string()).default({}),
+  notes: looseText,
+  evidence: looseRecord,
 })
 export type ModelJob = z.infer<typeof ModelJob>
 
 export const ModelOutput = z.object({ jobs: z.array(ModelJob).min(1) })
 export type ModelOutput = z.infer<typeof ModelOutput>
+
+/** zod 的原生报错是英文 JSON，待处理里没法看：压成一句「字段：原因」。 */
+export function describeIssues(error: z.ZodError): string {
+  const issues = error.issues.slice(0, 3).map((issue) => `${issue.path.join('.') || '输出'}：${issue.message}`)
+  return `模型输出不符合字段结构（${issues.join('；')}）`
+}
 
 /** 模型可能省略字段，填 null 后再解析，避免整页失败。 */
 export function parseModelOutput(value: unknown): ModelOutput {
@@ -85,7 +126,9 @@ export function parseModelOutput(value: unknown): ModelOutput {
     }
     return out
   })
-  return ModelOutput.parse({ jobs: filled })
+  const parsed = ModelOutput.safeParse({ jobs: filled })
+  if (!parsed.success) throw new Error(describeIssues(parsed.error))
+  return parsed.data
 }
 
 /* ── 目录（§4.3） ───────────────────────────────────────────────── */
@@ -139,6 +182,8 @@ export interface JobRecord {
   status: Status
   notes: string
   tags: string[]
+  /** 简历 × 岗位匹配度；没算过就是 undefined（老库读出来也没有这个键）。 */
+  match?: MatchResult | null
 }
 
 /** 可被用户编辑的字段（渲染层据此生成表单，§8.2）。 */

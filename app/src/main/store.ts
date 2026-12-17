@@ -140,6 +140,8 @@ export class Store extends EventEmitter {
         tags: old.tags,
         collectionId: old.collectionId ?? job.collectionId,
         duplicateOf: old.duplicateOf,
+        // 重新抽取同一页面不该把已经花钱算过的匹配度冲掉；字段变了用户重算即可
+        match: old.match ?? job.match,
       }
       this.records[this.records.indexOf(old)] = merged
       this.markDirty()

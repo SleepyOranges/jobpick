@@ -1,8 +1,9 @@
-/** 设置视图：模型、采集与配对、存储、导出、隐私。全部输入变更走 updateSettings。 */
+/** 设置视图：模型、我的简历、采集与配对、存储、导出、隐私。全部输入变更走 updateSettings。 */
 
+import type { ResumeImportPayload, ResumeSource } from '../../lib/ipc'
 import type { Settings } from '../../lib/schema'
-import { byButton, byId, byInput, copyText, fmtBytes } from './dom'
-import { apiKeySet, ctx, dataDir, needApi, retainDays, service, settings, stats, ui } from './state'
+import { byButton, byId, byInput, byTextarea, copyText, fmtBytes, fmtDateTime, fmtNum } from './dom'
+import { apiKeySet, ctx, dataDir, needApi, retainDays, resume, service, settings, stats, ui } from './state'
 
 const PRESET_DEEPSEEK = 'https://api.deepseek.com/v1'
 const PRESET_OLLAMA = 'http://127.0.0.1:11434/v1'
@@ -36,6 +37,18 @@ export function wireSettings(): void {
 
   byButton('testModelBtn')?.addEventListener('click', () => {
     void testModel()
+  })
+
+  const resumeText = byTextarea('resumeText')
+  if (resumeText) {
+    resumeText.addEventListener('input', () => syncResume())
+  }
+  byButton('resumeImport')?.addEventListener('click', () => {
+    void importResume()
+  })
+  wireResumeDrop()
+  byButton('resumeSave')?.addEventListener('click', () => {
+    void saveResume()
   })
 
   const port = byInput('setPort')
@@ -179,6 +192,119 @@ export function renderSettings(): void {
   setChecked('exportEvidenceSet', ui.exportDefaults.includeEvidence)
   setChecked('exportConfidenceSet', ui.exportDefaults.includeConfidence)
   setChecked('setJsonLd', current?.enableJsonLd ?? true)
+  syncResume()
+}
+
+/* ---------- 我的简历 ---------- */
+
+const RESUME_KIND_LABELS: Record<ResumeSource['kind'], string> = {
+  pdf: 'PDF',
+  docx: 'Word',
+  doc: 'Word 97-2003',
+  txt: '文本',
+}
+
+/** 「来自 张川-简历.pdf（PDF · 68 KB · 11-26 15:20）」或「手工填写 · 保存于 …」。 */
+function sourceText(source: ResumeSource | null, updatedAt: string | null): string {
+  if (source) {
+    const at = source.importedAt ? ` · ${fmtDateTime(source.importedAt)} 导入` : ''
+    return `来自 ${source.name}（${RESUME_KIND_LABELS[source.kind]} · ${fmtBytes(source.bytes)}${at}）`
+  }
+  return updatedAt ? `手工填写 · 保存于 ${fmtDateTime(updatedAt)}` : '尚未填写'
+}
+
+function syncResume(): void {
+  const saved = resume()
+  const area = byTextarea('resumeText')
+  if (area && document.activeElement !== area) area.value = saved?.text ?? ''
+  const value = (area?.value ?? saved?.text ?? '').trim()
+  const savedText = (saved?.text ?? '').trim()
+
+  const count = byId('resumeCount')
+  if (count) count.textContent = `${fmtNum(value.length)} 字符`
+  const source = byId('resumeSource')
+  if (source) source.textContent = sourceText(saved?.source ?? null, saved?.updatedAt ?? null)
+
+  const save = byButton('resumeSave')
+  if (save) {
+    save.disabled = value === savedText
+    save.textContent = value ? '保存简历' : '清空简历'
+  }
+
+  const hint = byId('resumeHint')
+  if (hint) {
+    const modelReady = !!settings()?.baseURL.trim() && !!settings()?.modelName.trim()
+    hint.textContent = !value
+      ? '导入 PDF / Word 后会自动解析成纯文本；也可以直接粘贴。简历越具体越好：技术栈、项目产出、量化结果，以及期望城市与薪资。'
+      : modelReady
+        ? '已经可以算匹配度：在列表里点「算匹配」格子，或勾选多条后在底部批量条选「算匹配度」。'
+        : '还差「模型服务」里的 Base URL 与模型名，填好才能算匹配度。'
+    hint.classList.toggle('is-warn', value.length > 0 && !modelReady)
+  }
+}
+
+function wireResumeDrop(): void {
+  const zone = byId('resumeDrop')
+  if (!zone) return
+  const idleHint = '把 PDF / Word / TXT 文件拖到这里，或点下方「导入文件…」；扫描件（图片版 PDF）读不出文字，需要换一份可选中文字的版本。'
+
+  zone.addEventListener('dragover', (event) => {
+    event.preventDefault()
+    zone.classList.add('is-over')
+    const hint = byId('resumeDropHint')
+    if (hint) hint.textContent = '松手导入这份文档'
+  })
+  zone.addEventListener('dragleave', () => {
+    zone.classList.remove('is-over')
+    const hint = byId('resumeDropHint')
+    if (hint) hint.textContent = idleHint
+  })
+  zone.addEventListener('drop', (event) => {
+    event.preventDefault()
+    zone.classList.remove('is-over')
+    const hint = byId('resumeDropHint')
+    if (hint) hint.textContent = idleHint
+
+    const file = event.dataTransfer?.files?.[0]
+    if (!file) return
+    void (async () => {
+      try {
+        // 走渲染层读字节而不是把路径传给主进程：拖进来的文件没有可信路径
+        const data = await file.arrayBuffer()
+        await importResume({ name: file.name, data })
+      } catch (error) {
+        ctx().toast(`读取文件失败：${String(error)}`, 'error')
+      }
+    })()
+  })
+}
+
+/** 解析在 1 秒到几秒之间，按 PDF 页数走；解析期间禁用按钮，避免连点读两遍。 */
+async function importResume(payload?: ResumeImportPayload): Promise<void> {
+  const button = byButton('resumeImport')
+  const idle = button?.textContent ?? '导入文件…'
+  if (button) {
+    button.disabled = true
+    button.textContent = '解析中…'
+  }
+  try {
+    const result = await needApi().importResume(payload)
+    if (result.canceled) return
+    if (!result.ok || !result.resume) {
+      ctx().toast(result.error ?? '导入失败', 'error')
+      return
+    }
+    const name = result.resume.source?.name ?? '文件'
+    ctx().toast(`已导入 ${name}，${fmtNum(result.resume.text.length)} 字，可直接编辑后再保存`)
+    await ctx().refresh()
+  } catch (error) {
+    ctx().toast(`导入失败：${String(error)}`, 'error')
+  } finally {
+    if (button) {
+      button.disabled = false
+      button.textContent = idle
+    }
+  }
 }
 
 /* ---------- 动作 ---------- */
@@ -226,6 +352,23 @@ async function testModel(): Promise<void> {
     ctx().toast(result.message, result.ok ? 'ok' : 'error')
   } catch (error) {
     setHint('modelTestHint', `测试失败：${String(error)}`, 'error')
+  }
+}
+
+/** 简历是纯文本，整段覆盖保存：没有增量合并的语义，也会让「清空」变得含糊。 */
+async function saveResume(): Promise<void> {
+  const area = byTextarea('resumeText')
+  if (!area) return
+  const text = area.value.trim()
+  const save = byButton('resumeSave')
+  if (save) save.disabled = true
+  try {
+    await needApi().saveResume(text)
+    ctx().toast(text ? `简历已保存（${fmtNum(text.length)} 字符）` : '简历已清空，匹配度不会再用它评估')
+    await ctx().refresh()
+  } catch (error) {
+    ctx().toast(`保存简历失败：${String(error)}`, 'error')
+    syncResume()
   }
 }
 

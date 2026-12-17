@@ -12,6 +12,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json"
   },
   "dependencies": {
+    "pdfjs-dist": "^6.5.438",
+    "word-extractor": "^1.0.4",
     "zod": "3.25.76"
   },
   "devDependencies": {

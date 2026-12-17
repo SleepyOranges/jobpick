@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
@@ -122,6 +122,7 @@ describe('主进程启动', () => {
       'collection:rename', 'collection:delete', 'capture:paste', 'capture:reextract',
       'capture:read', 'settings:update', 'settings:set-api-key', 'settings:test-model',
       'settings:test-server', 'settings:open-data-dir', 'export:csv', 'store:prune-captures',
+      'resume:save', 'resume:import', 'match:record',
     ]) {
       expect(handlers.has(channel), `缺少 ${channel}`).toBe(true)
     }
@@ -145,5 +146,26 @@ describe('主进程启动', () => {
     }
     expect(state.stats.captures).toBe(1)
     expect(state.queue.failed[0]?.error).toContain('Base URL')
+  })
+
+  it('导入 PDF 简历：IPC 解析入库，state 里读得到正文与来源', async () => {
+    const file = readFileSync(join(process.cwd(), 'test', 'fixtures', 'resume-zh.pdf'))
+    const data = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength)
+    const result = (await handlers.get('resume:import')!({}, { name: '张川-简历.pdf', data })) as {
+      ok: boolean
+      resume?: { text: string; source: { name: string; kind: string } | null }
+      error?: string
+    }
+    expect(result.error).toBeUndefined()
+    expect(result.ok).toBe(true)
+    expect(result.resume?.text).toContain('张川')
+    expect(result.resume?.source).toMatchObject({ name: '张川-简历.pdf', kind: 'pdf' })
+
+    const state = (await handlers.get('app:get-state')!({})) as {
+      resume: { text: string; source: { name: string } | null }
+    }
+    expect(state.resume.text).toContain('杭州电子科技大学')
+    expect(state.resume.source?.name).toBe('张川-简历.pdf')
+    expect(readFileSync(join(dataDir, 'resume.json'), 'utf8')).toContain('张川')
   })
 })

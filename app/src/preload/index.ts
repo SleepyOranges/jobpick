@@ -1,5 +1,16 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import { CHANNELS, type AppState, type CaptureView, type ExportOptions, type ExportResult, type JobpickApi } from '../../lib/ipc'
+import {
+  CHANNELS,
+  type AppState,
+  type CaptureView,
+  type ExportOptions,
+  type ExportResult,
+  type JobpickApi,
+  type MatchOutcome,
+  type ResumeImportPayload,
+  type ResumeImportResult,
+  type ResumeView,
+} from '../../lib/ipc'
 import type { Collection, JobRecord, Settings, Status } from '../../lib/schema'
 
 const api: JobpickApi = {
@@ -32,6 +43,10 @@ const api: JobpickApi = {
   openDataDir: () => ipcRenderer.invoke(CHANNELS.openDataDir) as Promise<void>,
   exportCsv: (options: ExportOptions) => ipcRenderer.invoke(CHANNELS.exportCsv, options) as Promise<ExportResult>,
   pruneCaptures: () => ipcRenderer.invoke(CHANNELS.pruneCaptures) as Promise<number>,
+  saveResume: (text) => ipcRenderer.invoke(CHANNELS.saveResume, text) as Promise<ResumeView>,
+  importResume: (payload?: ResumeImportPayload) =>
+    ipcRenderer.invoke(CHANNELS.importResume, payload) as Promise<ResumeImportResult>,
+  matchRecord: (id) => ipcRenderer.invoke(CHANNELS.matchRecord, id) as Promise<MatchOutcome>,
 }
 
 contextBridge.exposeInMainWorld('jobpick', api)

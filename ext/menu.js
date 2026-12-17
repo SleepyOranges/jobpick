@@ -36,6 +36,19 @@ function keyOf(cols) {
   return (Array.isArray(cols) ? cols : []).map((c) => `${c.id}:${c.name}`).join('|')
 }
 
+/** 菜单 API 可能整个不存在（权限被收回/浏览器裁剪），一切菜单操作都要先问这一句。 */
+function menusAvailable() {
+  return Boolean(globalThis.chrome && chrome.contextMenus)
+}
+
+/**
+ * Edge 目前没有 `chrome.contextMenus.onShown`（Chromium 独有）。有它时菜单能在
+ * 弹出前按最新目录重建；没有时只能在 SW 启动时对齐一次缓存。
+ */
+function menusHaveOnShown() {
+  return menusAvailable() && Boolean(chrome.contextMenus.onShown)
+}
+
 function isCollection(value) {
   return (
     Boolean(value) &&
@@ -165,26 +178,44 @@ function onClicked(info, tab) {
 /**
  * 注册监听（同一 SW 生命周期内只注册一次），并从存储里恢复 lastKey，
  * 让 SW 休眠重启后的第一次 onShown 不会误判成「目录变了」而重建菜单。
+ *
+ * 注意：这里任何一个 API 缺失都不能往外抛。sw.js 是在顶层调用本函数的，
+ * 抛出去就等于整份 service worker 求值失败——左手采集也跟着一起死（角标都不动）。
  */
 export function installMenu({ capture } = {}) {
   if (typeof capture === 'function') captureRef = capture
   if (registered) return
   registered = true
-  chrome.contextMenus.onShown.addListener(onShown)
+  if (!menusAvailable()) {
+    console.warn('[岗位拾取] 没有 contextMenus API，右键「抓取到 ▸ 目录」不可用')
+    return
+  }
+  if (menusHaveOnShown()) {
+    chrome.contextMenus.onShown.addListener(onShown)
+  }
   chrome.contextMenus.onClicked.addListener(onClicked)
 }
 
-/** 首次安装 / 扩展重载后补建菜单：只读缓存，不联网。 */
+/**
+ * 首次安装 / 扩展重载 / SW 启动后补建菜单。
+ * 有 onShown 时：建过一次就够，内容在弹出前会自己按最新目录重建；
+ * 没有 onShown 时（Edge）：每次启动拿最新目录对齐一遍（连不上桌面端就退回缓存）。
+ */
 export async function bootstrapMenus() {
+  if (!menusAvailable()) return
   try {
     const { menuBuilt = false, menuKey = '' } = await chrome.storage.local.get([
       'menuBuilt',
       'menuKey',
     ])
     if (typeof menuKey === 'string' && menuKey) lastKey = menuKey
-    if (menuBuilt) return
-    const cols = await readCache()
+    // 有 onShown：菜单在弹出前自己同步，启动时读缓存就够；
+    // 没有 onShown（Edge）：启动时同步一次目录（内部有 5 秒 TTL，连不上桌面端也不报错）
+    const cols = menusHaveOnShown() ? await readCache() : await syncCollections()
+    const key = keyOf(cols)
+    if (menuBuilt && (menusHaveOnShown() || key === lastKey)) return
     await withMenuLock(async () => {
+      if (menuBuilt && (menusHaveOnShown() || key === lastKey)) return
       await rebuildMenus(cols)
       await chrome.storage.local.set({ menuBuilt: true })
     })

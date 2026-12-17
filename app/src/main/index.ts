@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { BrowserWindow, app, dialog, shell } from 'electron'
 import { registerIpc } from './ipc'
 import { CaptureQueue } from './queue'
+import { ResumeStore } from './resume'
 import { startServer, type RunningServer } from './server'
 import { SettingsStore } from './settings'
 import { Store } from './store'
@@ -115,6 +116,8 @@ void app.whenReady().then(async () => {
   settings.load()
   const store = new Store(dataDir)
   store.load()
+  const resume = new ResumeStore(dataDir)
+  resume.load()
 
   const queue = new CaptureQueue({
     store,
@@ -127,6 +130,7 @@ void app.whenReady().then(async () => {
     store,
     settings,
     queue,
+    resume,
     dataDir,
     serverInfo,
     log,

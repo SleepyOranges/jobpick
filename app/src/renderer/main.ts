@@ -14,6 +14,7 @@ import {
   renderSidebar,
 } from './list'
 import { renderPending } from './pending'
+import { computeMatch } from './match'
 import { renderSettings, wireSettings } from './settings'
 import {
   api,
@@ -415,7 +416,7 @@ async function doExport(): Promise<void> {
 /* ---------- 筛选 ---------- */
 
 function toSort(value: string): SortMode {
-  if (value === 'salary' || value === 'company') return value
+  if (value === 'salary' || value === 'company' || value === 'match') return value
   return 'captured'
 }
 
@@ -461,6 +462,9 @@ function wire(): void {
   byButton('settingsBack')?.addEventListener('click', () => setView('list'))
   byButton('batchExport')?.addEventListener('click', () => openExport())
   byButton('batchClear')?.addEventListener('click', () => clearSelectionAndRender())
+  byButton('batchMatch')?.addEventListener('click', () => {
+    void computeMatch([...ui.selected])
+  })
 
   const resetButton = byButton('resetFilters')
   if (resetButton) {
@@ -594,6 +598,10 @@ function wire(): void {
     }
     if (!target.closest('#collMenu') && !target.closest('[data-coll-more]')) closeCollectionMenu()
   })
+
+  // 拖文件到窗口任意位置都不该让页面跳到 file://（跳走就白屏了）；简历拖拽区自己处理导入
+  document.addEventListener('dragover', (event) => event.preventDefault())
+  document.addEventListener('drop', (event) => event.preventDefault())
 
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {

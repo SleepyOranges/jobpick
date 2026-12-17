@@ -1,3 +1,4 @@
+import { MATCH_PRIORITY_LABELS, MATCH_RECOMMENDATION_LABELS, recommendationOf } from '../../lib/match'
 import { STATUS_LABELS, type Collection, type JobRecord } from '../../lib/schema'
 
 export interface CsvOptions {
@@ -49,6 +50,18 @@ const COLUMNS: Row[] = [
   ['状态', (r) => STATUS_LABELS[r.status] ?? r.status],
   ['备注', (r) => r.notes],
   ['标签', (r) => r.tags],
+  ['匹配度', (r) => r.match?.score ?? ''],
+  ['匹配等级', (r) => (r.match ? MATCH_RECOMMENDATION_LABELS[recommendationOf(r.match)] : '')],
+  ['匹配结论', (r) => r.match?.verdict ?? ''],
+  ['HR 评语', (r) => r.match?.hrComment ?? ''],
+  ['未覆盖要求', (r) => r.match?.missing ?? []],
+  [
+    '简历修改建议',
+    (r) =>
+      (r.match?.suggestions ?? []).map(
+        (item) => `【${MATCH_PRIORITY_LABELS[item.priority ?? 'should']}】${item.target}：${item.action}`,
+      ),
+  ],
 ]
 
 export function buildCsv(

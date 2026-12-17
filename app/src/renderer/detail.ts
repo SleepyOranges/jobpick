@@ -1,8 +1,11 @@
 /** 详情视图：FIELDS 驱动的表单、证据灰字、置信度徽标、跟进栏、原文与证据页签。 */
 
 import type { CaptureView } from '../../lib/ipc'
+import { matchBand, matchSummary } from '../../lib/match'
+import { skillNeedles, skillPattern, splitPoints } from '../../lib/points'
 import type { Confidence, JobRecord, Status } from '../../lib/schema'
 import { FIELD_GROUPS, FIELDS, fieldOf, type FieldDef } from './fields'
+import { matchRailCard, matchTab, matchOf } from './match'
 import {
   button,
   byId,
@@ -36,6 +39,10 @@ const captures = new Map<string, CaptureView | null>()
 /** 当前 DOM 里画的是哪条记录；null 表示详情区没有内容或显示的是空状态。 */
 let builtId: string | null = null
 let expired = false
+
+/** 两段长文本按要点读：描述与要求本来就是「一条一条」的，堆在文本域里没法扫。 */
+const POINT_FIELDS = new Set<string>(['description', 'requirements'])
+const MAX_POINTS = 40
 
 export function isDetailDirty(): boolean {
   const record = activeRecord()
@@ -74,7 +81,7 @@ export function renderDetail(options: { force?: boolean } = {}): void {
   host.appendChild(topBar(record))
   host.appendChild(head(record))
   host.appendChild(tabsBar(record))
-  host.appendChild(ui.tab === 'fields' ? fieldsBody(record) : sourceBody(record))
+  host.appendChild(ui.tab === 'fields' ? fieldsBody(record) : ui.tab === 'match' ? matchTab(record) : sourceBody(record))
   host.appendChild(footBar(record))
   void loadCapture(record)
 }
@@ -155,6 +162,17 @@ function head(record: JobRecord): HTMLElement {
   kicker.appendChild(
     el('span', { cls: 'stamp', text: statusLabel(record.status), attrs: { 'data-status': record.status } }),
   )
+  const match = matchOf(record)
+  if (match) {
+    kicker.appendChild(
+      el('span', {
+        cls: 'stamp match-stamp',
+        text: `匹配 ${match.score}`,
+        attrs: { 'data-band': matchBand(match.score) },
+        title: matchSummary(match),
+      }),
+    )
+  }
   kicker.appendChild(el('span', { cls: 'dotsep' }))
   kicker.appendChild(el('span', { text: `采集于 ${fmtDateTime(record.capturedAt)}` }))
   kicker.appendChild(el('span', { cls: 'dotsep' }))
@@ -218,8 +236,12 @@ function tabsBar(record: JobRecord): HTMLElement {
   const bar = el('div', { cls: 'detail-tabs', attrs: { role: 'tablist' } })
   const withEvidence = FIELDS.filter((field) => (record.evidence[field.key] ?? '').trim().length > 0).length
   bar.appendChild(tabButton('fields', '字段', record))
+  bar.appendChild(tabButton('match', '匹配与建议', record))
   bar.appendChild(tabButton('source', '原文与证据', record))
-  bar.appendChild(el('span', { cls: 'tab-meta', text: `${withEvidence} / ${FIELDS.length} 个字段有原文证据` }))
+  const match = matchOf(record)
+  const meta = [`${withEvidence} / ${FIELDS.length} 个字段有原文证据`]
+  if (match) meta.push(`匹配 ${match.score}`)
+  bar.appendChild(el('span', { cls: 'tab-meta', text: meta.join(' · ') }))
   return bar
 }
 
@@ -278,7 +300,7 @@ function fieldRow(record: JobRecord, field: FieldDef): HTMLElement {
   if (badge) headRow.appendChild(badge)
   wrap.appendChild(headRow)
 
-  wrap.appendChild(control(record, field))
+  wrap.appendChild(POINT_FIELDS.has(field.key) ? pointsField(record, field) : control(record, field))
 
   const evidence = evidenceLine(record, field, confidence)
   if (evidence) wrap.appendChild(evidence)
@@ -381,11 +403,150 @@ function control(record: JobRecord, field: FieldDef): HTMLElement {
   )
 }
 
+/* ---------- 长文本：要点视图 ---------- */
+
+/**
+ * 「职位描述 / 任职要求」：默认显示成一条一行的要点，技能词高亮。
+ * 文本域仍然留在 DOM 里（`[data-field]`），点「编辑原文」才露出来，读写路径不变。
+ */
+function pointsField(record: JobRecord, field: FieldDef): HTMLElement {
+  const value = typeof record[field.key] === 'string' ? (record[field.key] as string) : ''
+  const needles = skillNeedles(record.skills)
+
+  const box = el('div', { cls: 'points' })
+  const count = el('span', { cls: 'points-count' })
+  const bar = el('div', { cls: 'points-bar' }, [count])
+  const legend = el('span', { cls: 'points-legend' }, [
+    el('mark', { cls: 'skill', text: '技能' }),
+    '本段正文里的技能点',
+  ])
+  legend.hidden = true
+  bar.appendChild(legend)
+
+  const view = el('div', { cls: 'points-view' })
+  const area = withField(
+    textareaEl({
+      cls: 'textarea',
+      value,
+      placeholder: field.placeholder ?? '原文未提供',
+      ariaLabel: `${field.label}原文`,
+      onInput: (next) => renderPoints(view, count, legend, next, needles),
+    }),
+    field.key,
+  )
+
+  const toggle = button({
+    cls: 'link-btn points-toggle',
+    text: '编辑原文',
+    onClick: () => {
+      const editing = box.classList.toggle('is-editing')
+      toggle.textContent = editing ? '收起编辑' : '编辑原文'
+      toggle.setAttribute('aria-expanded', editing ? 'true' : 'false')
+      if (editing) area.focus()
+    },
+  })
+  toggle.setAttribute('aria-expanded', 'false')
+  bar.appendChild(toggle)
+
+  const editWrap = el('div', { cls: 'points-edit' })
+  editWrap.appendChild(area)
+
+  box.appendChild(bar)
+  box.appendChild(view)
+  box.appendChild(editWrap)
+
+  renderPoints(view, count, legend, value, needles)
+  // 空字段直接给文本域，别让用户先点一下「编辑」
+  if (!value.trim()) {
+    box.classList.add('is-editing')
+    toggle.textContent = '收起编辑'
+    toggle.setAttribute('aria-expanded', 'true')
+  }
+  return box
+}
+
+function renderPoints(
+  host: HTMLElement,
+  count: HTMLElement,
+  legend: HTMLElement,
+  value: string,
+  needles: readonly string[],
+): void {
+  clear(host)
+  const { points, numbered } = splitPoints(value)
+  count.textContent = points.length ? `${points.length} 条要点` : '原文没有要点'
+
+  if (!points.length) {
+    legend.hidden = true
+    host.appendChild(el('p', { cls: 'points-empty', text: '这条原文没有可分的内容，点「编辑原文」手写。' }))
+    return
+  }
+
+  let hits = 0
+  const list = document.createElement(numbered ? 'ol' : 'div')
+  list.className = 'point-list'
+  for (const point of points.slice(0, MAX_POINTS)) {
+    const ranges = skillRanges(point, needles)
+    hits += ranges.length
+    const item = document.createElement(numbered ? 'li' : 'p')
+    item.className = 'point'
+    item.appendChild(markRanges(point, ranges, 'skill'))
+    list.appendChild(item)
+  }
+  legend.hidden = hits === 0
+  if (points.length > MAX_POINTS) {
+    const more = document.createElement(numbered ? 'li' : 'p')
+    more.className = 'point is-more'
+    more.textContent = `还有 ${points.length - MAX_POINTS} 条，点「编辑原文」看全文`
+    list.appendChild(more)
+  }
+  host.appendChild(list)
+}
+
+/** 技能词区间：长词先占位，重叠的让给先来的，最后按位置排序。 */
+function skillRanges(text: string, needles: readonly string[]): { start: number; end: number }[] {
+  const taken: { start: number; end: number }[] = []
+  for (const needle of needles) {
+    for (const match of text.matchAll(skillPattern(needle))) {
+      const start = match.index ?? 0
+      const end = start + match[0].length
+      if (taken.some((range) => start < range.end && end > range.start)) continue
+      taken.push({ start, end })
+    }
+  }
+  return taken.sort((a, b) => a.start - b.start)
+}
+
+/** 把区间用 <mark> 包起来；全程 textContent 拼接，不拼 innerHTML。 */
+function markRanges(
+  text: string,
+  ranges: readonly { start: number; end: number }[],
+  cls = '',
+): DocumentFragment {
+  const fragment = document.createDocumentFragment()
+  let cursor = 0
+  for (const range of ranges) {
+    if (range.start > cursor) fragment.appendChild(document.createTextNode(text.slice(cursor, range.start)))
+    const mark = document.createElement('mark')
+    if (cls) mark.className = cls
+    mark.textContent = text.slice(range.start, range.end)
+    fragment.appendChild(mark)
+    cursor = range.end
+  }
+  if (cursor < text.length) fragment.appendChild(document.createTextNode(text.slice(cursor)))
+  return fragment
+}
+
 /* ---------- 右栏 ---------- */
 
 function rail(record: JobRecord): HTMLElement {
   const aside = el('aside', { cls: 'rail' })
   if (record.duplicateOf) aside.appendChild(duplicateCard(record))
+  aside.appendChild(
+    matchRailCard(record, () => {
+      void switchTab('match', record)
+    }),
+  )
   aside.appendChild(followCard(record))
   aside.appendChild(salaryCard(record))
   aside.appendChild(captureCard(record))
@@ -658,7 +819,6 @@ function expiredCard(): HTMLElement {
 
 /** 把 evidence 引文在原文里的命中区间用 <mark> 包起来；全程 textContent 拼接。 */
 function highlight(raw: string, quotes: readonly string[]): DocumentFragment {
-  const fragment = document.createDocumentFragment()
   const needles = [...new Set(quotes.map((quote) => quote.trim()))]
     .filter((quote) => quote.length >= 4)
     .sort((a, b) => b.length - a.length)
@@ -685,16 +845,7 @@ function highlight(raw: string, quotes: readonly string[]): DocumentFragment {
     }
   }
 
-  let cursor = 0
-  for (const range of merged) {
-    if (range.start > cursor) fragment.appendChild(document.createTextNode(raw.slice(cursor, range.start)))
-    const mark = document.createElement('mark')
-    mark.textContent = raw.slice(range.start, range.end)
-    fragment.appendChild(mark)
-    cursor = range.end
-  }
-  if (cursor < raw.length) fragment.appendChild(document.createTextNode(raw.slice(cursor)))
-  return fragment
+  return markRanges(raw, merged)
 }
 
 /* ---------- 原文读取与过期状态 ---------- */

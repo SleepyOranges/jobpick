@@ -10,6 +10,7 @@ import {
   el,
   fillOptions,
   fmtDate,
+  fmtPublishDate,
   icon,
   salaryPct,
   salaryText,
@@ -31,6 +32,7 @@ import {
   ui,
   visibleRecords,
 } from './state'
+import { matchCell } from './match'
 import { statusControl, statusDot, statusLabel, toStatus } from './widgets'
 
 /* ---------- 侧栏 ---------- */
@@ -126,7 +128,10 @@ export function renderList(): void {
 
   const summary = byId('tableSummary')
   if (summary) {
-    summary.textContent = rows.length === total ? `已显示全部 ${total} 条` : `已显示 ${rows.length} 条，共 ${total} 条`
+    const shown =
+      rows.length === total ? `已显示全部 ${total} 条` : `已显示 ${rows.length} 条，共 ${total} 条`
+    const run = ui.matchRun
+    summary.textContent = run ? `${shown} · 正在算匹配 ${run.done}/${run.total}` : shown
   }
   const foot = byId('footSync')
   if (foot) foot.textContent = `数据保存在本机 · 原文保留 ${retainDays()} 天`
@@ -280,7 +285,9 @@ function buildTable(rows: JobRecord[]): HTMLTableElement {
   headRow.appendChild(el('th', { text: '岗位' }))
   headRow.appendChild(el('th', { cls: 'col-salary', text: '月薪' }))
   headRow.appendChild(el('th', { cls: 'col-city', text: '城市' }))
+  headRow.appendChild(el('th', { cls: 'col-match', text: '匹配', title: '简历 × 岗位匹配度，点格子可以计算或重算' }))
   headRow.appendChild(el('th', { cls: 'col-status', text: '状态' }))
+  headRow.appendChild(el('th', { cls: 'col-publish', text: '发布时间' }))
   headRow.appendChild(el('th', { cls: 'col-date', text: '采集时间' }))
   headRow.appendChild(el('th', { cls: 'col-more' }))
   thead.appendChild(headRow)
@@ -293,7 +300,8 @@ function buildTable(rows: JobRecord[]): HTMLTableElement {
   table.addEventListener('click', (event) => {
     const target = event.target
     if (!(target instanceof Element)) return
-    if (target.closest('input, select, textarea')) return
+    // 按钮自己处理点击（行末「详情」、匹配度格子）；输入类控件也不该跳详情
+    if (target.closest('input, select, textarea, button')) return
     const row = target.closest('tr[data-id]')
     if (!(row instanceof HTMLElement)) return
     if (row.dataset.id) ctx().openDetail(row.dataset.id)
@@ -347,6 +355,7 @@ function jobRow(record: JobRecord): HTMLTableRowElement {
     ]),
   )
   row.appendChild(cityCell)
+  row.appendChild(matchCell(record))
 
   const statusCell = el('td')
   statusCell.appendChild(
@@ -355,6 +364,16 @@ function jobRow(record: JobRecord): HTMLTableRowElement {
     }),
   )
   row.appendChild(statusCell)
+
+  const publishCell = el('td')
+  publishCell.appendChild(
+    el('div', {
+      cls: `cell-date${record.publishDate ? '' : ' is-empty'}`,
+      text: fmtPublishDate(record.publishDate),
+      title: record.publishDate ? `原页发布时间 ${record.publishDate}` : '原文未给出发布时间',
+    }),
+  )
+  row.appendChild(publishCell)
 
   const dateCell = el('td')
   dateCell.appendChild(el('div', { cls: 'cell-date', text: fmtDate(record.capturedAt) }))
@@ -437,6 +456,12 @@ function renderBatchBar(): void {
   if (count) count.textContent = String(total)
   const statusSelect = bySelect('batchStatus')
   if (statusSelect) statusSelect.value = ''
+  const matchButton = byId('batchMatch')
+  if (matchButton instanceof HTMLButtonElement) {
+    const running = !!ui.matchRun
+    matchButton.disabled = running
+    matchButton.title = running ? '正在计算匹配度，等这批跑完' : '用当前简历和模型服务算所选岗位的匹配度'
+  }
 }
 
 /* ---------- 供 main 复用的动作 ---------- */

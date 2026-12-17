@@ -207,6 +207,21 @@ export function fmtDateTime(iso: string): string {
   return iso.replace('T', ' ').slice(0, 16)
 }
 
+/**
+ * 发布时间：统一成 2026-10-26。
+ * 模型/JSON-LD 给过来的可能是 ISO 带时间、2026年6月4日，也可能本来就是「3天前」这类原文，
+ * 认得出就归一，认不出原样截短给出去，不猜。
+ */
+export function fmtPublishDate(value: string | null): string {
+  const text = (value ?? '').trim()
+  if (!text) return '—'
+  const plain = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/.exec(text)
+  if (plain) return `${plain[1]}-${plain[2].padStart(2, '0')}-${plain[3].padStart(2, '0')}`
+  const cn = /^(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})/.exec(text)
+  if (cn) return `${cn[1]}-${cn[2].padStart(2, '0')}-${cn[3].padStart(2, '0')}`
+  return text.length > 12 ? `${text.slice(0, 12)}…` : text
+}
+
 export function fmtK(value: number): string {
   const k = value / 1000
   return Number.isInteger(k) ? String(k) : k.toFixed(1)

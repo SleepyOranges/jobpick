@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "岗位拾取 · 采集器",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA16KkUjkA03xBjFJXWhz/qdQKLXBGs8YX5SkPF2MrWpsobPIX43JsNIGrqbJfueDIUEmAGKgej+mgQmjioemyTNvI6vV4XGnutDfXLghkFZ3kKM1MrCpMSCIMFUaFW+9Ylql3NTFIieCT7aWgc96VwCHDrvP3lvbUuDAdCNIUoiNm6vqgHtQ5+wWNH2reBS5CGuF8lom/V4cPwEac19FOFtQdNR6DNLmXypI1jxACfHZxMPhkETOIwMRZZW3gFxoyItFOvUCSc9b9aNq3t9hTnFEYzCOSO+uSa097ijCp/U3XwzTFZvo1deawccY1Xy/GFCBAl+24uqtmOGLMJZHwRwIDAQAB",
   "permissions": ["activeTab", "scripting", "storage", "alarms", "contextMenus"],
   "host_permissions": ["http://127.0.0.1/*", "http://localhost/*"],

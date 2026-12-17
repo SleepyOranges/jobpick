@@ -20,6 +20,11 @@ export async function collectFromPage() {
   const MAX_CLICKS = 60
   const MAX_LD_SCRIPTS = 30
   const EXPAND_RE = /展开(全文|更多|详情)|显示全部|更多详情|查看完整/
+  /** 招聘正文的常见小节标题：Readability 只留一个内容区，靠这些标题判断它是不是丢了块。 */
+  const JOB_SECTIONS = [
+    '工作职责', '岗位职责', '职位描述', '工作内容',
+    '任职要求', '任职资格', '岗位要求', '职位要求', '招聘要求', '任职条件',
+  ]
 
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -199,6 +204,134 @@ export async function collectFromPage() {
     return out
   }
 
+  /** 正文里已经有的块就别再加；比较时抹掉空白，避免「同一段文字多个空格」判成新内容。 */
+  const pickFrame = (blocks, bodyText) => {
+    const haystack = String(bodyText || '').replace(/\s+/g, '')
+    for (const block of blocks) {
+      const squashed = String(block || '').replace(/\s+/g, '')
+      if (squashed && !haystack.includes(squashed)) return block
+    }
+    return ''
+  }
+
+  /**
+   * Readability 还会把「岗位名 + 信息栏」整块当边栏切掉（海康那条只剩职责/要求，
+   * 岗位名、城市、招聘人数、学历、发布时间全丢），公司名则只写在页脚版权行里。
+   * 这两块是岗位页的信息主干，各捞一小段补回来；正文里已经有的就不重复加。
+   */
+  const findFrame = (bodyText) => {
+    const pageTitle = (document.title || '').trim()
+    const headers = []
+    const footers = []
+
+    /** 第一个「职位描述 / 任职要求」这类小节标题节点。 */
+    const sectionNode = () => {
+      for (const node of document.querySelectorAll('h1,h2,h3,h4,h5,strong,b,div,span,p')) {
+        const label = (node.innerText || '').trim()
+        if (label.length > 12) continue
+        if (JOB_SECTIONS.some((title) => label === title)) return node
+      }
+      return null
+    }
+
+    const commonAncestor = (a, b) => {
+      const chain = new Set()
+      let node = a
+      while (node) {
+        chain.add(node)
+        node = node.parentElement
+      }
+      node = b
+      while (node) {
+        if (chain.has(node)) return node
+        node = node.parentElement
+      }
+      return null
+    }
+
+    // 标题块 1：挑一个能对上 document.title 的 h1~h3，连同它那一小块父容器（一般还带城市/人数/日期）
+    const headings = document.querySelectorAll('h1,h2,h3')
+    const onlyH1 = document.querySelectorAll('h1').length === 1
+    let seen = 0
+    for (const heading of headings) {
+      if (seen >= 10) break
+      seen += 1
+      const label = (heading.innerText || '').trim()
+      if (label.length < 4 || label.length > 80) continue
+      const matchesTitle = pageTitle && pageTitle.includes(label)
+      if (!matchesTitle && !(heading.tagName === 'H1' && onlyH1)) continue
+      const holder = heading.parentElement
+      // 父容器里挂着一堆链接的，是导航/菜单（「校园招聘详情」这类站点标题会命中它们），不是标题栏
+      if (holder && holder.querySelectorAll('a').length >= 3) continue
+      const block = holder ? (holder.innerText || '').trim() : ''
+      headers.push(block.length > label.length && block.length <= 300 ? block : label)
+      break
+    }
+
+    // 标题块 2：岗位名不是 heading 的站点（海康 campus 用 div.content-right-title）退一步找：
+    // 小节标题之前、class/id 带 title/name 的短文本里挑一个，再取「它 → 小节」之间那段
+    // （一般就是岗位名 + 工作地点/招聘人数/职位类型）。
+    // 挑谁（两个信号，都按常见结构定）：
+    //   1. 与小节共享的容器越贴近正文越好（anchor 往上走到共同祖先的层数越少）。站点页眉里的
+    //      「校园招聘」这类大字块在更外层容器里，去掉它才轮得到岗位名。
+    //   2. 同一层容器里比字号。岗位名通常是标题栏里最大的那行（网易社招 32px，信息栏标签 14px）；
+    //      只看「离小节最近」的话，信息栏的「工作年限/学历」更贴近正文，会把标题栏顶掉——
+    //      网易那条就只剩一行「工作年限 0-3年」，岗位名、城市、发布时间、人数、学历全丢。
+    // 两个信号都打平时取 DOM 里更靠后的一个（原来的行为，海康 campus 不变）。
+    const anchor = sectionNode()
+    if (anchor) {
+      let titleNode = null
+      let titleGap = Number.POSITIVE_INFINITY
+      let titleSize = -1
+      for (const node of document.querySelectorAll('[class*="title" i],[class*="name" i],[id*="title" i]')) {
+        const label = (node.innerText || '').trim()
+        if (label.length < 4 || label.length > 60) continue
+        if (/[。；;]$/.test(label)) continue
+        if (JOB_SECTIONS.some((section) => label.includes(section))) continue
+        if (!(anchor.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_PRECEDING)) continue
+        const holder = commonAncestor(node, anchor)
+        let gap = 0
+        for (let up = anchor; up && up !== holder; up = up.parentElement) gap += 1
+        if (!holder) gap = Number.POSITIVE_INFINITY
+        if (gap > titleGap) continue // 层数已经输了，不必再读样式
+        let size = 0
+        try {
+          size = parseFloat(getComputedStyle(node).fontSize) || 0
+        } catch {
+          size = 0 // 隐藏或已摘下的节点拿不到样式，当最小字号处理
+        }
+        if (gap === titleGap && size < titleSize) continue
+        titleNode = node
+        titleGap = gap
+        titleSize = size
+      }
+      if (titleNode) {
+        const label = (titleNode.innerText || '').trim()
+        const holder = commonAncestor(titleNode, anchor)
+        const whole = holder ? holder.innerText || '' : label
+        const from = whole.indexOf(label)
+        const to = from >= 0 ? whole.indexOf((anchor.innerText || '').trim(), from + label.length) : -1
+        const block = to > from ? whole.slice(from, to).trim() : label
+        headers.push(block && block.length <= 300 ? block : label)
+      }
+    }
+
+    // 页脚：公司主体通常只出现在版权行；弹层 footer 一类没有版权字样，靠正则滤掉
+    for (const node of document.querySelectorAll('[class*="footer"],[class*="copyright"],footer')) {
+      const label = (node.innerText || '').trim()
+      if (!label || label.length > 300) continue
+      if (!/©|版权|copyright|ICP/i.test(label)) continue
+      footers.push(label)
+      break
+    }
+
+    return {
+      // 比较前把空白抹掉：同一个导航块在 innerText 里多几个空格，直接 includes 就判不出来
+      header: pickFrame(headers, bodyText),
+      footer: pickFrame(footers, bodyText),
+    }
+  }
+
   // 1) 先点开折叠内容，等约 300ms 让 DOM 稳定
   if (expandCollapsed() > 0) await sleep(300)
 
@@ -221,13 +354,28 @@ export async function collectFromPage() {
   } catch {
     text = ''
   }
-  if (text.length < 200) {
-    try {
-      text = (document.body && document.body.innerText) || ''
-    } catch {
-      text = ''
-    }
+
+  // 整页可见正文，Readability 丢块时用它兜底
+  let whole = ''
+  try {
+    whole = (document.body && document.body.innerText) || ''
+  } catch {
+    whole = ''
   }
+
+  // Readability 只留一个内容区：招聘详情页常把「工作职责 / 任职资格」做成两个兄弟块，
+  // 它只会挑中其中一个。抽出来的那半页又常常超过下面 200 字符的兜底门槛，于是一声不响地
+  // 只存下半页（途牛那条：236 字符，只有任职资格，工作职责整段没了）。带小节的页面宁可多几条
+  // 导航噪声，也不能少半页正文。
+  if (text && JOB_SECTIONS.some((title) => whole.includes(title) && !text.includes(title))) {
+    text = whole
+  }
+  if (text.length < 200) text = whole
+
+  // 4) 标题块与页脚：Readability 删掉的那两块里装着岗位名、城市、人数、学历、日期和公司
+  const frame = findFrame(text)
+  if (frame.header) text = `${frame.header}\n${text}`
+  if (frame.footer) text = `${text}\n${frame.footer}`
 
   const normalized = normalize(text)
 

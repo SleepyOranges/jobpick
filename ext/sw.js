@@ -269,13 +269,20 @@ async function onInstalled(details) {
 
 /* ---------------- 注册（每个 SW 生命周期一次） ---------------- */
 
-installMenu({ capture })
-
+// 左键采集是唯一主路径，必须第一个挂上：顶层任何一处抛错都会让整份 SW 求值失败，
+// 那时 onClicked 没注册，点图标就是「一点反应都没有」（角标都不动）。
 chrome.action.onClicked.addListener((tab) => {
   capture(tab, { collectionId: null }).catch((err) => {
     console.warn('[岗位拾取] 采集失败', err)
   })
 })
+
+// 右键菜单是可选的：Edge 目前没有 chrome.contextMenus.onShown，菜单 API 也可能整体缺失
+try {
+  installMenu({ capture })
+} catch (err) {
+  console.warn('[岗位拾取] 右键菜单注册失败，左键采集不受影响', err)
+}
 
 chrome.runtime.onStartup.addListener(() => {
   onStart().catch((err) => console.warn('[岗位拾取] 启动补传失败', err))

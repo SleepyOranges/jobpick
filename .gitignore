@@ -28,3 +28,6 @@ captures.jsonl
 
 # 启动脚本日志
 launch-log.txt
+
+# 临时验证截图（不提交；正式截图放 docs/screenshots/）
+preview-*.png
